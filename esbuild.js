@@ -35,30 +35,31 @@ const esbuildProblemMatcherPlugin = {
   },
 };
 
+/** @type {import('esbuild').BuildOptions} */
+const buildOptions = {
+  entryPoints: ["src/extension.ts"],
+  bundle: true,
+  format: "cjs",
+  minify: production,
+  sourcemap: !production,
+  sourcesContent: false,
+  platform: "node",
+  outfile: "dist/extension.js",
+  external: ["vscode"],
+  logLevel: "silent",
+  plugins: [esbuildProblemMatcherPlugin],
+  // Use ESM version of jsonc-parser to avoid UMD's relative require issues
+  mainFields: ["module", "main"],
+};
+
 async function main() {
-  const ctx = await esbuild.context({
-    entryPoints: ["src/extension.ts"],
-    bundle: true,
-    format: "cjs",
-    minify: production,
-    sourcemap: !production,
-    sourcesContent: false,
-    platform: "node",
-    outfile: "dist/extension.js",
-    external: ["vscode", "jsonc-parser"],
-    // Use ESM version of jsonc-parser to avoid UMD dynamic require issues
-    mainFields: ["module", "main"],
-    logLevel: "silent",
-    plugins: [
-      /* add to the end of plugins array */
-      esbuildProblemMatcherPlugin,
-    ],
-  });
   if (watch) {
+    // Use context for watch mode
+    const ctx = await esbuild.context(buildOptions);
     await ctx.watch();
   } else {
-    await ctx.rebuild();
-    await ctx.dispose();
+    // Use build directly for one-time builds (more reliable bundling)
+    await esbuild.build(buildOptions);
   }
 }
 

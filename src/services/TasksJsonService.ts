@@ -5,9 +5,10 @@ import { log, showInfo, showWarning, showError } from "./index.js";
  * Task definition in tasks.json
  */
 export interface TaskJsonDefinition {
-  label: string;
+  label?: string;
   type?: string;
   command?: string;
+  script?: string; // For npm tasks
   group?: string | { kind: string; isDefault?: boolean };
   [key: string]: unknown;
 }
@@ -93,6 +94,14 @@ export interface ITasksJsonService extends vscode.Disposable {
    * Get the order of task labels from tasks.json
    */
   getTaskOrder(workspaceFolder: vscode.WorkspaceFolder): Promise<string[]>;
+
+  /**
+   * Get a map of task labels to their group names from tasks.json
+   * This allows overriding the group information from fetchTasks()
+   */
+  getTaskGroupMap(
+    workspaceFolder: vscode.WorkspaceFolder,
+  ): Promise<Map<string, string | undefined>>;
 }
 
 const BACKUP_SUFFIX = ".backup";
@@ -247,10 +256,12 @@ export class TasksJsonService implements ITasksJsonService {
       return false;
     }
 
-    // Find the task
-    const taskIndex = content.tasks.findIndex((t) => t.label === taskLabel);
+    // Find the task using flexible matching
+    const taskIndex = this.findTaskIndex(content.tasks, taskLabel);
     if (taskIndex === -1) {
-      showWarning(vscode.l10n.t("message.taskNotFound", taskLabel));
+      showWarning(
+        vscode.l10n.t("message.autoDetectedTaskCannotMove", taskLabel),
+      );
       return false;
     }
 
@@ -280,7 +291,26 @@ export class TasksJsonService implements ITasksJsonService {
         : Math.max(0, Math.min(targetIndex, content.tasks.length));
     content.tasks.splice(insertIndex, 0, task);
 
-    return this.writeTasksJson(workspaceFolder, content);
+    const success = await this.writeTasksJson(workspaceFolder, content);
+    if (success) {
+      // Show success message with reload option since VS Code may not immediately refresh tasks
+      const reload = vscode.l10n.t("Reload Window");
+      vscode.window
+        .showInformationMessage(
+          vscode.l10n.t(
+            "message.taskMoved",
+            task.label ?? "(unknown)",
+            targetGroup ?? "None",
+          ),
+          reload,
+        )
+        .then((selection) => {
+          if (selection === reload) {
+            vscode.commands.executeCommand("workbench.action.reloadWindow");
+          }
+        });
+    }
+    return success;
   }
 
   async reorderTask(
@@ -302,21 +332,15 @@ export class TasksJsonService implements ITasksJsonService {
       return false;
     }
 
-    // Find the source task
-    const sourceIndex = content.tasks.findIndex((t) => t.label === taskLabel);
+    // Find the source task using flexible matching
+    const sourceIndex = this.findTaskIndex(content.tasks, taskLabel);
     if (sourceIndex === -1) {
       showWarning(vscode.l10n.t("message.taskNotFound", taskLabel));
       return false;
     }
 
-    // Find the target task (the one we want to insert after)
-    const afterIndex = content.tasks.findIndex(
-      (t) => t.label === afterTaskLabel,
-    );
-    if (afterIndex === -1) {
-      showWarning(vscode.l10n.t("message.taskNotFound", afterTaskLabel));
-      return false;
-    }
+    // Find the target task (the one we want to insert after) using flexible matching
+    const afterIndex = this.findTaskIndex(content.tasks, afterTaskLabel);
 
     // Get the source task and remove from current position
     const task = content.tasks[sourceIndex];
@@ -335,16 +359,20 @@ export class TasksJsonService implements ITasksJsonService {
       }
     }
 
-    // Recalculate afterIndex since we removed the source task
-    const newAfterIndex = content.tasks.findIndex(
-      (t) => t.label === afterTaskLabel,
-    );
-    if (newAfterIndex === -1) {
-      // afterTask was removed (shouldn't happen), insert at end
+    // If target task not found in tasks.json (e.g., auto-detected from package.json),
+    // just append to the end (group was already updated above)
+    if (afterIndex === -1) {
       content.tasks.push(task);
     } else {
-      // Insert before the target task (at target's position)
-      content.tasks.splice(newAfterIndex, 0, task);
+      // Recalculate afterIndex since we removed the source task
+      const newAfterIndex = this.findTaskIndex(content.tasks, afterTaskLabel);
+      if (newAfterIndex === -1) {
+        // afterTask was removed (shouldn't happen), insert at end
+        content.tasks.push(task);
+      } else {
+        // Insert after the target task
+        content.tasks.splice(newAfterIndex + 1, 0, task);
+      }
     }
 
     return this.writeTasksJson(workspaceFolder, content);
@@ -357,7 +385,138 @@ export class TasksJsonService implements ITasksJsonService {
     if (!content?.tasks) {
       return [];
     }
-    return content.tasks.map((t) => t.label);
+    return content.tasks
+      .map((t) => t.label ?? t.script)
+      .filter((label): label is string => label !== undefined);
+  }
+
+  /**
+   * Find a task index by label with flexible matching
+   * Tries multiple matching strategies to handle VS Code's task naming conventions
+   */
+  private findTaskIndex(
+    tasks: TaskJsonDefinition[],
+    searchLabel: string,
+  ): number {
+    // Try exact match first
+    let index = tasks.findIndex((t) => t.label === searchLabel);
+    if (index !== -1) {
+      return index;
+    }
+
+    // Extract the base name by removing common prefixes like "debug: ", "npm: ", "tasks: ", etc.
+    const prefixPattern =
+      /^(?:debug|npm|tasks|shell|process|grunt|gulp|jake|$msCompile|func|composite): (.+)$/;
+    const searchMatch = prefixPattern.exec(searchLabel);
+    const searchBaseName = searchMatch ? searchMatch[1] : searchLabel;
+
+    // Try matching with base name (search label without prefix)
+    if (searchBaseName !== searchLabel) {
+      index = tasks.findIndex((t) => t.label === searchBaseName);
+      if (index !== -1) {
+        return index;
+      }
+    }
+
+    // Try matching where tasks.json label matches the base name from search
+    // e.g., search "debug: Hello World" matches tasks.json "Hello World"
+    for (let i = 0; i < tasks.length; i++) {
+      const taskLabel = tasks[i]?.label;
+      if (!taskLabel) {
+        continue;
+      }
+
+      // Check if task label matches the base name
+      if (taskLabel === searchBaseName) {
+        return i;
+      }
+
+      // Check if search label matches the task's base name (reverse direction)
+      const taskMatch = prefixPattern.exec(taskLabel);
+      const taskBaseName = taskMatch ? taskMatch[1] : taskLabel;
+      if (taskBaseName === searchLabel || taskBaseName === searchBaseName) {
+        return i;
+      }
+    }
+
+    // Try matching where the label ends with the search term (for prefixed labels)
+    // e.g., "npm: build:prod" matches "build:prod"
+    index = tasks.findIndex(
+      (t) => t.label?.endsWith(`: ${searchLabel}`),
+    );
+    if (index !== -1) {
+      return index;
+    }
+
+    // Try matching where the search term ends with the label
+    // e.g., "npm: watch:esbuild" matches search "watch:esbuild"
+    index = tasks.findIndex(
+      (t) => t.label && searchLabel.endsWith(`: ${t.label}`),
+    );
+    if (index !== -1) {
+      return index;
+    }
+
+    // For npm tasks without label, try matching by script name
+    // e.g., "npm: watch-tests" should match a task with script: "watch-tests"
+    if (searchLabel.startsWith("npm: ")) {
+      const scriptName = searchLabel.substring(5); // Remove "npm: " prefix
+      index = tasks.findIndex(
+        (t) => t.type === "npm" && t.script === scriptName,
+      );
+      if (index !== -1) {
+        return index;
+      }
+    }
+
+    return -1;
+  }
+
+  /**
+   * Get a map of task labels to their group names from tasks.json
+   * This allows overriding the group information from fetchTasks()
+   * Registers both the full label and the base name (without prefix) for matching
+   */
+  async getTaskGroupMap(
+    workspaceFolder: vscode.WorkspaceFolder,
+  ): Promise<Map<string, string | undefined>> {
+    const groupMap = new Map<string, string | undefined>();
+    const content = await this.readTasksJson(workspaceFolder);
+    if (!content?.tasks) {
+      return groupMap;
+    }
+
+    // Pattern to extract base name from prefixed labels
+    const prefixPattern =
+      /^(?:debug|npm|tasks|shell|process|grunt|gulp|jake|\$msCompile|func|composite|test|lint): (.+)$/;
+
+    for (const task of content.tasks) {
+      const label = task.label;
+      if (!label) {
+        continue;
+      }
+
+      // Extract group name
+      let groupName: string | undefined;
+      if (task.group === undefined) {
+        groupName = undefined;
+      } else if (typeof task.group === "string") {
+        groupName = task.group;
+      } else if (typeof task.group === "object" && task.group.kind) {
+        groupName = task.group.kind;
+      }
+
+      // Register with full label
+      groupMap.set(label, groupName);
+
+      // Also register with base name (without prefix) for matching VS Code task.name
+      const match = prefixPattern.exec(label);
+      if (match?.[1]) {
+        groupMap.set(match[1], groupName);
+      }
+    }
+
+    return groupMap;
   }
 
   dispose(): void {

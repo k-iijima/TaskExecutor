@@ -21,7 +21,8 @@
         "ms-vscode.vscode-typescript-next",
         "eamodio.gitlens",
         "usernamehw.errorlens",
-        "streetsidesoftware.code-spell-checker"
+        "streetsidesoftware.code-spell-checker",
+        "kiijima.taskexecutor"
       ],
       "settings": {
         "editor.formatOnSave": true,

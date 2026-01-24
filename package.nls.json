@@ -71,6 +71,8 @@
   "message.groupOrderReset": "Group order reset to default",
   "message.failedToMoveTask": "Failed to move task: {0}",
   "message.taskNotFound": "Task \"{0}\" not found",
+  "message.autoDetectedTaskCannotMove": "Auto-detected task \"{0}\" cannot be moved. Only tasks defined in tasks.json can be reordered.",
+  "message.taskMoved": "Task \"{0}\" moved to {1} group. Reload window to refresh the task list.",
   "message.noBackupFound": "No backup found to restore",
   "message.restoredFromBackup": "tasks.json restored from backup",
   "message.confirmRestore": "Restore tasks.json from backup? This will overwrite the current file.",

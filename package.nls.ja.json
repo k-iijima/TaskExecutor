@@ -71,6 +71,8 @@
   "message.groupOrderReset": "グループ順序をデフォルトにリセットしました",
   "message.failedToMoveTask": "タスクの移動に失敗しました: {0}",
   "message.taskNotFound": "タスク \"{0}\" が見つかりません",
+  "message.autoDetectedTaskCannotMove": "自動検出されたタスク \"{0}\" は移動できません。tasks.json で定義されたタスクのみ並べ替え可能です。",
+  "message.taskMoved": "タスク \"{0}\" を {1} グループに移動しました。タスクリストを更新するにはウィンドウをリロードしてください。",
   "message.noBackupFound": "復元するバックアップが見つかりません",
   "message.restoredFromBackup": "tasks.json をバックアップから復元しました",
   "message.confirmRestore": "tasks.json をバックアップから復元しますか？現在のファイルは上書きされます。",

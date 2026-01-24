@@ -2,7 +2,7 @@
   "name": "taskexecutor",
   "displayName": "TaskExecutor",
   "description": "VS Code Task list viewer and executor with grouping support",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "kiijima",
   "license": "MIT",
   "packageManager": "pnpm@10.28.0",
@@ -19,6 +19,9 @@
   "engines": {
     "vscode": "^1.96.0"
   },
+  "activationEvents": [
+    "onView:taskExecutorView"
+  ],
   "categories": [
     "Visualization",
     "Debuggers"
@@ -200,7 +203,10 @@
     }
   },
   "scripts": {
-    "vscode:prepublish": "run-s package",
+    "vscode:prepublish": "echo 'Build already done by pnpm run vsix'",
+    "prepare-vsix": "node scripts/prepare-package.js",
+    "restore-package": "node scripts/restore-package.js",
+    "vsix": "pnpm run build:prod && node scripts/prepare-package.js && npx @vscode/vsce package --no-dependencies && npm run restore-package",
     "compile": "run-s check-types lint build",
     "build": "node esbuild.js",
     "watch": "run-p watch:*",

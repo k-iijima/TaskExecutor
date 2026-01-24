@@ -4,6 +4,19 @@ All notable changes to the "taskexecutor" extension will be documented in this f
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [1.0.1] - 2026-01-24
+
+### Fixed
+
+- Drag and drop between groups now reflects changes in real-time without window reload
+- Flexible task name matching for tasks.json operations (handles prefixed labels like `debug: Task Name`)
+- Support for npm tasks without explicit labels (matches by script name)
+
+### Improved
+
+- Task group override mechanism reads directly from tasks.json for immediate UI updates
+- Removed unnecessary debug console.log statements
+
 ## [1.0.0] - 2026-01-24
 
 ### Added

@@ -2,6 +2,14 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "List Files",
+      "type": "shell",
+      "command": "ls -la",
+      "presentation": {
+        "reveal": "always"
+      }
+    },
+    {
       "label": "Run Tests",
       "type": "shell",
       "command": "echo 'Running tests...'"
@@ -22,15 +30,9 @@
       "command": "echo 'Running unit tests...'"
     },
     {
-      "label": "Build Project",
+      "label": "Environment Info",
       "type": "shell",
-      "command": "echo 'Building...'",
-      "group": "test"
-    },
-    {
-      "label": "Run Integration Tests",
-      "type": "shell",
-      "command": "echo 'Running integration tests...'",
+      "command": "echo 'Node:' && node --version && echo 'npm:' && npm --version",
       "group": "test"
     },
     {
@@ -56,17 +58,9 @@
       "group": "build"
     },
     {
-      "label": "List Files",
+      "label": "Run Integration Tests",
       "type": "shell",
-      "command": "ls -la",
-      "presentation": {
-        "reveal": "always"
-      }
-    },
-    {
-      "label": "Environment Info",
-      "type": "shell",
-      "command": "echo 'Node:' && node --version && echo 'npm:' && npm --version"
+      "command": "echo 'Running integration tests...'"
     },
     {
       "label": "Sleep Task",
@@ -75,6 +69,11 @@
       "presentation": {
         "reveal": "always"
       }
+    },
+    {
+      "label": "Build Project",
+      "type": "shell",
+      "command": "echo 'Building...'"
     },
     {
       "label": "Format Code",

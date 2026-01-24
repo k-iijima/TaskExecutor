@@ -16,6 +16,7 @@ import type {
 import { matchesTaskIdentifier } from "./services/TaskHistoryService.js";
 import type { IGroupOrderService } from "./services/GroupOrderService.js";
 import type { ITasksJsonService } from "./services/TasksJsonService.js";
+import { log } from "./services/index.js";
 
 /**
  * MIME type for tree view drag and drop
@@ -139,6 +140,8 @@ export class TaskTreeProvider
   private groupOrderService: IGroupOrderService | null = null;
   private tasksJsonService: ITasksJsonService | null = null;
   private cachedTaskOrder: string[] = [];
+  /** Cache for task group overrides from tasks.json */
+  private taskGroupOverrides: Map<string, string | undefined> = new Map();
   private readonly disposables: vscode.Disposable[] = [];
 
   /**
@@ -209,6 +212,8 @@ export class TaskTreeProvider
     dataTransfer: vscode.DataTransfer,
     _token: vscode.CancellationToken,
   ): void {
+    log(`[handleDrag] Called with ${source.length} items`);
+
     // Check for task items first (items with a task property)
     const taskItems = source.filter(
       (item): item is TaskTreeItem & { task: vscode.Task } =>
@@ -219,6 +224,9 @@ export class TaskTreeProvider
       // Dragging task(s)
       const taskNames = taskItems.map((item) => item.task.name);
       const sourceGroup = taskItems[0]?.sourceGroup;
+      log(
+        `[handleDrag] Dragging tasks: ${taskNames.join(", ")} from group: ${sourceGroup}`,
+      );
       const dragData: DragData = {
         type: "task",
         names: taskNames,
@@ -242,6 +250,7 @@ export class TaskTreeProvider
 
     if (groupItems.length > 0) {
       const groupNames = groupItems.map((item) => item.groupName);
+      log(`[handleDrag] Dragging groups: ${groupNames.join(", ")}`);
       const dragData: DragData = {
         type: "group",
         names: groupNames,
@@ -251,6 +260,8 @@ export class TaskTreeProvider
         TREE_MIME_TYPE,
         new vscode.DataTransferItem(JSON.stringify(dragData)),
       );
+    } else {
+      log("[handleDrag] No valid items to drag");
     }
   }
 
@@ -262,18 +273,29 @@ export class TaskTreeProvider
     dataTransfer: vscode.DataTransfer,
     _token: vscode.CancellationToken,
   ): Promise<void> {
+    log(
+      `[handleDrop] Called with target: ${target?.label}, groupName: ${target?.groupName}`,
+    );
+
     const transferItem = dataTransfer.get(TREE_MIME_TYPE);
     if (!transferItem) {
+      log("[handleDrop] No transfer item found - aborting");
       return;
     }
 
     let dragData: DragData;
     try {
       const rawData = await transferItem.asString();
+      log(`[handleDrop] Raw data: ${rawData}`);
       dragData = JSON.parse(rawData) as DragData;
-    } catch {
+    } catch (e) {
+      log(`[handleDrop] Failed to parse drag data: ${e}`);
       return;
     }
+
+    log(
+      `[handleDrop] Drag data type: ${dragData.type}, names: ${dragData.names.join(", ")}`,
+    );
 
     if (dragData.type === "task") {
       await this.handleTaskDrop(target, dragData);
@@ -308,40 +330,54 @@ export class TaskTreeProvider
 
     if (target === undefined) {
       // Dropped at root - no group change
+      log("[handleTaskDrop] Dropped at root - aborting");
       return;
     } else if (target.groupName !== undefined && target.task === undefined) {
       // Dropped on a group - move to that group, append at end
       targetGroupName = this.extractGroupName(target.groupName);
+      log(`[handleTaskDrop] Dropped on group: ${targetGroupName}`);
     } else if (target.task !== undefined) {
       // Dropped on a task - insert after this task
       targetGroupName = target.sourceGroup;
       targetTaskName = target.task.name;
+      log(
+        `[handleTaskDrop] Dropped on task: ${targetTaskName} in group ${targetGroupName}`,
+      );
     } else {
+      log("[handleTaskDrop] Unknown target type - aborting");
       return;
     }
 
     // Get workspace folder
     const workspaceFolders = vscode.workspace.workspaceFolders;
     if (!workspaceFolders || workspaceFolders.length === 0) {
+      log("[handleTaskDrop] No workspace folders - aborting");
       return;
     }
 
     // For simplicity, use the first workspace folder
     const workspaceFolder = workspaceFolders[0];
     if (!workspaceFolder) {
+      log("[handleTaskDrop] No workspace folder - aborting");
       return;
     }
 
     // Move each task to the target group
     const taskName = dragData.names[0];
     if (!taskName) {
+      log("[handleTaskDrop] No task name - aborting");
       return;
     }
 
     // Don't move a task onto itself
     if (taskName === targetTaskName) {
+      log("[handleTaskDrop] Task dropped on itself - aborting");
       return;
     }
+
+    log(
+      `[handleTaskDrop] Moving task "${taskName}" to group "${targetGroupName}" after "${targetTaskName}"`,
+    );
 
     try {
       if (targetTaskName) {
@@ -442,7 +478,71 @@ export class TaskTreeProvider
     this.taskCache.invalidate();
     this.viewCache.invalidate();
     this.cachedTaskOrder = [];
+    this.taskGroupOverrides.clear();
     this._onDidChangeTreeData.fire();
+  }
+
+  /**
+   * Update task group overrides from tasks.json
+   * This allows real-time reflection of group changes without window reload
+   */
+  private async updateTaskGroupOverrides(): Promise<void> {
+    if (!this.tasksJsonService) {
+      return;
+    }
+
+    const workspaceFolders = vscode.workspace.workspaceFolders;
+    if (!workspaceFolders) {
+      return;
+    }
+
+    this.taskGroupOverrides.clear();
+    for (const folder of workspaceFolders) {
+      const groupMap = await this.tasksJsonService.getTaskGroupMap(folder);
+      for (const [label, group] of groupMap) {
+        this.taskGroupOverrides.set(label, group);
+      }
+    }
+  }
+
+  /**
+   * Get the group name for a task, using overrides from tasks.json if available
+   */
+  private getTaskGroupNameWithOverride(task: vscode.Task): string {
+    // Check for override from tasks.json
+    const override = this.taskGroupOverrides.get(task.name);
+    if (override !== undefined) {
+      // Convert to display name
+      const displayName = override.charAt(0).toUpperCase() + override.slice(1);
+      return displayName || "None";
+    }
+
+    // Check if this task has a label override (with prefix like "debug: TaskName")
+    for (const [label, group] of this.taskGroupOverrides) {
+      if (
+        label.endsWith(`: ${task.name}`) ||
+        label === `${task.source}: ${task.name}`
+      ) {
+        if (group === undefined) {
+          return "None";
+        }
+        const displayName = group.charAt(0).toUpperCase() + group.slice(1);
+        return displayName;
+      }
+    }
+
+    // No override, check if the task has an entry in tasks.json with no group
+    // (meaning it was explicitly set to None)
+    const fullLabel = `${task.source}: ${task.name}`;
+    if (
+      this.taskGroupOverrides.has(fullLabel) &&
+      this.taskGroupOverrides.get(fullLabel) === undefined
+    ) {
+      return "None";
+    }
+
+    // Fall back to the task grouper
+    return this.taskGrouper.getTaskGroupName(task);
   }
 
   /**
@@ -548,8 +648,9 @@ export class TaskTreeProvider
       return [];
     }
 
-    // Fetch task order from tasks.json for all workspace folders
+    // Fetch task order and group overrides from tasks.json
     await this.updateTaskOrderCache();
+    await this.updateTaskGroupOverrides();
 
     if (this.groupedView) {
       return this.getGroupedItems(tasks);
@@ -617,18 +718,18 @@ export class TaskTreeProvider
       }
     }
 
-    // Add regular groups
-    const groupedResult = this.viewCache.getGroupedResult(
-      tasks,
-      this.taskGrouper,
-    );
+    // Group tasks using overrides from tasks.json for real-time reflection
+    const groups = this.groupTasksWithOverrides(tasks);
 
-    const { groups } = groupedResult;
+    // Sort group names
+    const sortedGroupNames = this.taskGrouper.sortGroupNames(
+      Array.from(groups.keys()),
+    );
 
     // Use custom order if available, otherwise use default sorted order
     const groupNames = this.groupOrderService
       ? this.getOrderedGroupNames(groups, this.groupOrderService.getOrder())
-      : groupedResult.sortedGroupNames;
+      : sortedGroupNames;
 
     for (const groupName of groupNames) {
       const tasksInGroup = groups.get(groupName) ?? [];
@@ -643,6 +744,27 @@ export class TaskTreeProvider
     }
 
     return items;
+  }
+
+  /**
+   * Group tasks using overrides from tasks.json
+   */
+  private groupTasksWithOverrides(
+    tasks: vscode.Task[],
+  ): Map<string, vscode.Task[]> {
+    const groups = new Map<string, vscode.Task[]>();
+
+    for (const task of tasks) {
+      const groupName = this.getTaskGroupNameWithOverride(task);
+      const existing = groups.get(groupName);
+      if (existing !== undefined) {
+        existing.push(task);
+      } else {
+        groups.set(groupName, [task]);
+      }
+    }
+
+    return groups;
   }
 
   /**
@@ -694,18 +816,60 @@ export class TaskTreeProvider
       return recentTasks.map(this.createFlatItem);
     }
 
-    // Handle regular groups - use createItemWithSourceGroup to track source group for D&D
-    const groupedResult = this.viewCache.getGroupedResult(
-      cachedTasks,
-      this.taskGrouper,
-    );
+    // Handle regular groups - use overrides for real-time reflection
+    const groups = this.groupTasksWithOverrides(cachedTasks);
+    const tasksInGroup = groups.get(groupName) ?? [];
 
-    return this.viewCache.getSortedGroupTasks(
-      groupName,
-      groupedResult,
-      this.createItemWithSourceGroup(groupName),
-      this.cachedTaskOrder,
+    // Sort tasks by order in tasks.json if available
+    const sortedTasks = this.sortTasksByOrder(tasksInGroup);
+
+    return sortedTasks.map(this.createItemWithSourceGroup(groupName));
+  }
+
+  /**
+   * Sort tasks by their order in tasks.json
+   */
+  private sortTasksByOrder(tasks: vscode.Task[]): vscode.Task[] {
+    if (this.cachedTaskOrder.length === 0) {
+      return tasks;
+    }
+
+    return [...tasks].sort((a, b) => {
+      const aIndex = this.findTaskOrderIndex(a);
+      const bIndex = this.findTaskOrderIndex(b);
+      return aIndex - bIndex;
+    });
+  }
+
+  /**
+   * Find the order index of a task in the cached order
+   */
+  private findTaskOrderIndex(task: vscode.Task): number {
+    const name = task.name;
+    const fullLabel = `${task.source}: ${name}`;
+
+    // Try exact match
+    let index = this.cachedTaskOrder.indexOf(fullLabel);
+    if (index !== -1) {
+      return index;
+    }
+
+    // Try just the name
+    index = this.cachedTaskOrder.indexOf(name);
+    if (index !== -1) {
+      return index;
+    }
+
+    // Try finding by endsWith
+    index = this.cachedTaskOrder.findIndex((label) =>
+      label.endsWith(`: ${name}`),
     );
+    if (index !== -1) {
+      return index;
+    }
+
+    // Not found, put at end
+    return Number.MAX_SAFE_INTEGER;
   }
 
   /**

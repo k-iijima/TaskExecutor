@@ -1,0 +1,667 @@
+{
+  "inputs": {
+    "src/constants.ts": {
+      "bytes": 5120,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/types.ts": {
+      "bytes": 2380,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/utils.ts": {
+      "bytes": 2279,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/TaskCache.ts": {
+      "bytes": 3445,
+      "imports": [
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "./constants.js"
+        },
+        {
+          "path": "src/utils.ts",
+          "kind": "import-statement",
+          "original": "./utils.js"
+        },
+        {
+          "path": "vscode",
+          "kind": "dynamic-import",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/TaskGrouper.ts": {
+      "bytes": 2999,
+      "imports": [
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "./constants.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/ViewCache.ts": {
+      "bytes": 4674,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/services/TaskHistoryService.ts": {
+      "bytes": 6881,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/taskTreeProvider.ts": {
+      "bytes": 20265,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "./constants.js"
+        },
+        {
+          "path": "src/types.ts",
+          "kind": "import-statement",
+          "original": "./types.js"
+        },
+        {
+          "path": "src/TaskCache.ts",
+          "kind": "import-statement",
+          "original": "./TaskCache.js"
+        },
+        {
+          "path": "src/TaskGrouper.ts",
+          "kind": "import-statement",
+          "original": "./TaskGrouper.js"
+        },
+        {
+          "path": "src/ViewCache.ts",
+          "kind": "import-statement",
+          "original": "./ViewCache.js"
+        },
+        {
+          "path": "src/services/TaskHistoryService.ts",
+          "kind": "import-statement",
+          "original": "./services/TaskHistoryService.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/services/ConfigService.ts": {
+      "bytes": 3848,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/services/LoggingService.ts": {
+      "bytes": 2715,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/services/NotificationService.ts": {
+      "bytes": 1417,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "node_modules/.pnpm/jsonc-parser@3.3.1/node_modules/jsonc-parser/lib/umd/main.js": {
+      "bytes": 11059,
+      "imports": [],
+      "format": "cjs"
+    },
+    "src/services/JsonParserService.ts": {
+      "bytes": 8259,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node_modules/.pnpm/jsonc-parser@3.3.1/node_modules/jsonc-parser/lib/umd/main.js",
+          "kind": "import-statement",
+          "original": "jsonc-parser"
+        },
+        {
+          "path": "src/services/LoggingService.ts",
+          "kind": "import-statement",
+          "original": "./LoggingService.js"
+        },
+        {
+          "path": "src/utils.ts",
+          "kind": "import-statement",
+          "original": "../utils.js"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/services/ServiceContainer.ts": {
+      "bytes": 7571,
+      "imports": [
+        {
+          "path": "src/services/ConfigService.ts",
+          "kind": "import-statement",
+          "original": "./ConfigService.js"
+        },
+        {
+          "path": "src/services/LoggingService.ts",
+          "kind": "import-statement",
+          "original": "./LoggingService.js"
+        },
+        {
+          "path": "src/services/NotificationService.ts",
+          "kind": "import-statement",
+          "original": "./NotificationService.js"
+        },
+        {
+          "path": "src/services/JsonParserService.ts",
+          "kind": "import-statement",
+          "original": "./JsonParserService.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/services/GroupOrderService.ts": {
+      "bytes": 2269,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/services/TasksJsonService.ts": {
+      "bytes": 9905,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/services/index.ts",
+          "kind": "import-statement",
+          "original": "./index.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/services/index.ts": {
+      "bytes": 1975,
+      "imports": [
+        {
+          "path": "src/services/ServiceContainer.ts",
+          "kind": "import-statement",
+          "original": "./ServiceContainer.js"
+        },
+        {
+          "path": "src/services/ConfigService.ts",
+          "kind": "import-statement",
+          "original": "./ConfigService.js"
+        },
+        {
+          "path": "src/services/NotificationService.ts",
+          "kind": "import-statement",
+          "original": "./NotificationService.js"
+        },
+        {
+          "path": "src/services/LoggingService.ts",
+          "kind": "import-statement",
+          "original": "./LoggingService.js"
+        },
+        {
+          "path": "src/services/JsonParserService.ts",
+          "kind": "import-statement",
+          "original": "./JsonParserService.js"
+        },
+        {
+          "path": "src/services/TaskHistoryService.ts",
+          "kind": "import-statement",
+          "original": "./TaskHistoryService.js"
+        },
+        {
+          "path": "src/services/GroupOrderService.ts",
+          "kind": "import-statement",
+          "original": "./GroupOrderService.js"
+        },
+        {
+          "path": "src/services/TasksJsonService.ts",
+          "kind": "import-statement",
+          "original": "./TasksJsonService.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/commands/viewCommands.ts": {
+      "bytes": 2288,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants.js"
+        },
+        {
+          "path": "src/services/index.ts",
+          "kind": "import-statement",
+          "original": "../services/index.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/validators.ts": {
+      "bytes": 4879,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/types.ts",
+          "kind": "import-statement",
+          "original": "./types.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/commands/errorHandlers.ts": {
+      "bytes": 688,
+      "imports": [
+        {
+          "path": "src/services/index.ts",
+          "kind": "import-statement",
+          "original": "../services/index.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/commands/taskCommands.ts": {
+      "bytes": 4463,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/utils.ts",
+          "kind": "import-statement",
+          "original": "../utils.js"
+        },
+        {
+          "path": "src/validators.ts",
+          "kind": "import-statement",
+          "original": "../validators.js"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants.js"
+        },
+        {
+          "path": "src/services/index.ts",
+          "kind": "import-statement",
+          "original": "../services/index.js"
+        },
+        {
+          "path": "src/commands/errorHandlers.ts",
+          "kind": "import-statement",
+          "original": "./errorHandlers.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/commands/definitionCommands.ts": {
+      "bytes": 2931,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/validators.ts",
+          "kind": "import-statement",
+          "original": "../validators.js"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants.js"
+        },
+        {
+          "path": "src/services/index.ts",
+          "kind": "import-statement",
+          "original": "../services/index.js"
+        },
+        {
+          "path": "src/commands/errorHandlers.ts",
+          "kind": "import-statement",
+          "original": "./errorHandlers.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/commands/historyCommands.ts": {
+      "bytes": 3766,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants.js"
+        },
+        {
+          "path": "src/validators.ts",
+          "kind": "import-statement",
+          "original": "../validators.js"
+        },
+        {
+          "path": "src/services/index.ts",
+          "kind": "import-statement",
+          "original": "../services/index.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/commands/index.ts": {
+      "bytes": 2648,
+      "imports": [
+        {
+          "path": "src/commands/viewCommands.ts",
+          "kind": "import-statement",
+          "original": "./viewCommands.js"
+        },
+        {
+          "path": "src/commands/taskCommands.ts",
+          "kind": "import-statement",
+          "original": "./taskCommands.js"
+        },
+        {
+          "path": "src/commands/definitionCommands.ts",
+          "kind": "import-statement",
+          "original": "./definitionCommands.js"
+        },
+        {
+          "path": "src/commands/historyCommands.ts",
+          "kind": "import-statement",
+          "original": "./historyCommands.js"
+        },
+        {
+          "path": "src/commands/errorHandlers.ts",
+          "kind": "import-statement",
+          "original": "./errorHandlers.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/extension.ts": {
+      "bytes": 5605,
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/taskTreeProvider.ts",
+          "kind": "import-statement",
+          "original": "./taskTreeProvider.js"
+        },
+        {
+          "path": "src/commands/index.ts",
+          "kind": "import-statement",
+          "original": "./commands/index.js"
+        },
+        {
+          "path": "src/services/index.ts",
+          "kind": "import-statement",
+          "original": "./services/index.js"
+        }
+      ],
+      "format": "esm"
+    }
+  },
+  "outputs": {
+    "dist/extension.js": {
+      "imports": [
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "dynamic-import",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "vscode",
+          "kind": "require-call",
+          "external": true
+        }
+      ],
+      "exports": [],
+      "entryPoint": "src/extension.ts",
+      "inputs": {
+        "node_modules/.pnpm/jsonc-parser@3.3.1/node_modules/jsonc-parser/lib/umd/main.js": {
+          "bytesInOutput": 7498
+        },
+        "src/extension.ts": {
+          "bytesInOutput": 3577
+        },
+        "src/taskTreeProvider.ts": {
+          "bytesInOutput": 15189
+        },
+        "src/constants.ts": {
+          "bytesInOutput": 1744
+        },
+        "src/types.ts": {
+          "bytesInOutput": 84
+        },
+        "src/utils.ts": {
+          "bytesInOutput": 1191
+        },
+        "src/TaskCache.ts": {
+          "bytesInOutput": 1859
+        },
+        "src/TaskGrouper.ts": {
+          "bytesInOutput": 1517
+        },
+        "src/ViewCache.ts": {
+          "bytesInOutput": 1901
+        },
+        "src/services/TaskHistoryService.ts": {
+          "bytesInOutput": 4217
+        },
+        "src/commands/viewCommands.ts": {
+          "bytesInOutput": 1583
+        },
+        "src/services/ConfigService.ts": {
+          "bytesInOutput": 1934
+        },
+        "src/services/LoggingService.ts": {
+          "bytesInOutput": 1590
+        },
+        "src/services/NotificationService.ts": {
+          "bytesInOutput": 747
+        },
+        "src/services/JsonParserService.ts": {
+          "bytesInOutput": 5956
+        },
+        "src/services/ServiceContainer.ts": {
+          "bytesInOutput": 2308
+        },
+        "src/services/index.ts": {
+          "bytesInOutput": 0
+        },
+        "src/services/GroupOrderService.ts": {
+          "bytesInOutput": 1134
+        },
+        "src/services/TasksJsonService.ts": {
+          "bytesInOutput": 5751
+        },
+        "src/commands/taskCommands.ts": {
+          "bytesInOutput": 3509
+        },
+        "src/validators.ts": {
+          "bytesInOutput": 2013
+        },
+        "src/commands/errorHandlers.ts": {
+          "bytesInOutput": 261
+        },
+        "src/commands/definitionCommands.ts": {
+          "bytesInOutput": 2382
+        },
+        "src/commands/historyCommands.ts": {
+          "bytesInOutput": 2789
+        },
+        "src/commands/index.ts": {
+          "bytesInOutput": 845
+        }
+      },
+      "bytes": 74138
+    }
+  }
+}
