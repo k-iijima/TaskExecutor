@@ -1,0 +1,85 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run Tests",
+      "type": "shell",
+      "command": "echo 'Running tests...'"
+    },
+    {
+      "label": "Show Date",
+      "type": "shell",
+      "command": "date"
+    },
+    {
+      "label": "Lint Code",
+      "type": "shell",
+      "command": "echo 'Linting...'"
+    },
+    {
+      "label": "Run Unit Tests",
+      "type": "shell",
+      "command": "echo 'Running unit tests...'"
+    },
+    {
+      "label": "Build Project",
+      "type": "shell",
+      "command": "echo 'Building...'",
+      "group": "test"
+    },
+    {
+      "label": "Run Integration Tests",
+      "type": "shell",
+      "command": "echo 'Running integration tests...'",
+      "group": "test"
+    },
+    {
+      "label": "Hello World",
+      "type": "shell",
+      "command": "echo 'Hello, World!'",
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      }
+    },
+    {
+      "label": "Build Debug",
+      "type": "shell",
+      "command": "echo 'Building debug version...'",
+      "group": "build"
+    },
+    {
+      "label": "Build Release",
+      "type": "shell",
+      "command": "echo 'Building release version...'",
+      "group": "build"
+    },
+    {
+      "label": "List Files",
+      "type": "shell",
+      "command": "ls -la",
+      "presentation": {
+        "reveal": "always"
+      }
+    },
+    {
+      "label": "Environment Info",
+      "type": "shell",
+      "command": "echo 'Node:' && node --version && echo 'npm:' && npm --version"
+    },
+    {
+      "label": "Sleep Task",
+      "type": "shell",
+      "command": "echo 'Starting...' && sleep 2 && echo 'Done!'",
+      "presentation": {
+        "reveal": "always"
+      }
+    },
+    {
+      "label": "Format Code",
+      "type": "shell",
+      "command": "echo 'Formatting...'"
+    }
+  ]
+}

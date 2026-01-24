@@ -4,28 +4,32 @@ All notable changes to the "taskexecutor" extension will be documented in this f
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
-## [0.0.2] - 2026-01-24
+## [1.0.0] - 2026-01-24
 
 ### Added
 
-- お気に入りタスク機能（★マークで先頭に表示）
-- 直近タスク機能（最大10件を⏱グループで表示）
-- グループのドラッグ＆ドロップによる並び替え
-- グループ順序リセットコマンド
+- Drag and drop for task reordering and group movement
+- Automatic backup when editing tasks.json
+- Restore tasks.json command (`taskexecutor.restoreTasksJson`)
+- View now reflects tasks.json order
+- Favorite tasks feature (★ mark, displayed at top)
+- Recent tasks feature (up to 10 tasks in ⏱ group)
+- Drag and drop for group reordering
+- Reset group order command
+- Jump to task definition file (tasks.json)
 
 ### Fixed
 
-- アクティブターミナルからの実行時に直近タスクに記録されない問題を修正
-- タスクキャンセル時のエラーログを抑制
+- Recent tasks not recorded when running from active terminal
+- Suppressed error logs on task cancellation
 
 ## [0.0.1] - 2026-01-16
 
 ### Added
 
-- タスク一覧のツリービュー表示
-- グループ別表示（Build, Test, Clean, Rebuild）とフラット表示の切り替え
-- 新規ターミナルでのタスク実行
-- アクティブターミナルでのタスク実行
-- QuickPickからのタスク選択・実行
-- タスク定義ファイル（tasks.json）へのジャンプ機能
-- タスク開始・終了時の自動リフレッシュ
+- Task list tree view display
+- Grouped view (Build, Test, Clean, Rebuild) and flat view toggle
+- Execute tasks in new terminal
+- Execute tasks in active terminal
+- Select and run tasks from QuickPick
+- Auto-refresh on task start/end

@@ -10,8 +10,8 @@ node_modules
 # Coverage
 coverage/
 
-# Sample project for debugging
-.sample-project/
+# Backup files
+*.backup
 
 # OS files
 .DS_Store

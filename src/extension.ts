@@ -9,6 +9,7 @@ import {
   CONFIG_SECTION,
   TaskHistoryService,
   GroupOrderService,
+  TasksJsonService,
 } from "./services/index.js";
 import type { IDebouncedRefresh } from "./types.js";
 
@@ -38,6 +39,10 @@ export function activate(context: vscode.ExtensionContext): void {
   const groupOrderService = new GroupOrderService(context);
   taskTreeProvider.setGroupOrderService(groupOrderService);
 
+  // Create tasks.json service for task manipulation with backup support
+  const tasksJsonService = new TasksJsonService();
+  taskTreeProvider.setTasksJsonService(tasksJsonService);
+
   // Create tree view with drag and drop support
   const treeView = vscode.window.createTreeView("taskExecutorView", {
     treeDataProvider: taskTreeProvider,
@@ -55,6 +60,7 @@ export function activate(context: vscode.ExtensionContext): void {
     taskTreeProvider,
     historyService,
     groupOrderService,
+    tasksJsonService,
   );
 
   // Setup debounced auto-refresh (mutable to allow reconfiguration)

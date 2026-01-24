@@ -15,11 +15,21 @@ import type {
 } from "./services/TaskHistoryService.js";
 import { matchesTaskIdentifier } from "./services/TaskHistoryService.js";
 import type { IGroupOrderService } from "./services/GroupOrderService.js";
+import type { ITasksJsonService } from "./services/TasksJsonService.js";
 
 /**
  * MIME type for tree view drag and drop
  */
 const TREE_MIME_TYPE = "application/vnd.code.tree.taskexecutorview";
+
+/**
+ * Drag data structure
+ */
+interface DragData {
+  type: "group" | "task";
+  names: string[];
+  sourceGroup: string | undefined;
+}
 
 /**
  * Special group names for favorites and recent tasks
@@ -38,14 +48,21 @@ export class TaskTreeItem extends vscode.TreeItem {
    */
   readonly [TASK_TREE_ITEM_BRAND] = true;
 
+  /**
+   * Source group name for tasks (used in drag and drop)
+   */
+  public readonly sourceGroup: string | undefined;
+
   constructor(
     public override readonly label: string,
     public override readonly collapsibleState: vscode.TreeItemCollapsibleState,
     public readonly task?: vscode.Task,
     public readonly groupName?: string,
     public readonly isFavorite?: boolean,
+    sourceGroup?: string,
   ) {
     super(label, collapsibleState);
+    this.sourceGroup = sourceGroup ?? undefined;
 
     if (task) {
       // Task item configuration
@@ -120,6 +137,8 @@ export class TaskTreeProvider
   private readonly viewCache: IViewCache;
   private historyService: ITaskHistoryService | null = null;
   private groupOrderService: IGroupOrderService | null = null;
+  private tasksJsonService: ITasksJsonService | null = null;
+  private cachedTaskOrder: string[] = [];
   private readonly disposables: vscode.Disposable[] = [];
 
   /**
@@ -176,6 +195,13 @@ export class TaskTreeProvider
   }
 
   /**
+   * Set the tasks.json service for task reordering and group changes
+   */
+  setTasksJsonService(service: ITasksJsonService): void {
+    this.tasksJsonService = service;
+  }
+
+  /**
    * Handle drag start - add dragged items to data transfer
    */
   handleDrag(
@@ -183,7 +209,29 @@ export class TaskTreeProvider
     dataTransfer: vscode.DataTransfer,
     _token: vscode.CancellationToken,
   ): void {
-    // Only allow dragging group items (not tasks or special groups)
+    // Check for task items first (items with a task property)
+    const taskItems = source.filter(
+      (item): item is TaskTreeItem & { task: vscode.Task } =>
+        item.task !== undefined,
+    );
+
+    if (taskItems.length > 0) {
+      // Dragging task(s)
+      const taskNames = taskItems.map((item) => item.task.name);
+      const sourceGroup = taskItems[0]?.sourceGroup;
+      const dragData: DragData = {
+        type: "task",
+        names: taskNames,
+        sourceGroup,
+      };
+      dataTransfer.set(
+        TREE_MIME_TYPE,
+        new vscode.DataTransferItem(JSON.stringify(dragData)),
+      );
+      return;
+    }
+
+    // Check for group items (not tasks and not special groups)
     const groupItems = source.filter(
       (item): item is TaskTreeItem & { groupName: string } =>
         item.groupName !== undefined &&
@@ -194,42 +242,151 @@ export class TaskTreeProvider
 
     if (groupItems.length > 0) {
       const groupNames = groupItems.map((item) => item.groupName);
+      const dragData: DragData = {
+        type: "group",
+        names: groupNames,
+        sourceGroup: undefined,
+      };
       dataTransfer.set(
         TREE_MIME_TYPE,
-        new vscode.DataTransferItem(JSON.stringify(groupNames)),
+        new vscode.DataTransferItem(JSON.stringify(dragData)),
       );
     }
   }
 
   /**
-   * Handle drop - reorder groups
+   * Handle drop - reorder groups or move tasks to different groups
    */
   async handleDrop(
     target: TaskTreeItem | undefined,
     dataTransfer: vscode.DataTransfer,
     _token: vscode.CancellationToken,
   ): Promise<void> {
-    if (!this.groupOrderService) {
-      return;
-    }
-
     const transferItem = dataTransfer.get(TREE_MIME_TYPE);
     if (!transferItem) {
       return;
     }
 
-    let draggedGroupNames: string[];
+    let dragData: DragData;
     try {
-      draggedGroupNames = JSON.parse(await transferItem.asString()) as string[];
+      const rawData = await transferItem.asString();
+      dragData = JSON.parse(rawData) as DragData;
     } catch {
       return;
     }
 
-    if (draggedGroupNames.length === 0) {
+    if (dragData.type === "task") {
+      await this.handleTaskDrop(target, dragData);
+    } else {
+      // type === "group"
+      await this.handleGroupDrop(target, dragData);
+    }
+  }
+
+  /**
+   * Handle dropping a task onto a group to change its group or reorder within group
+   */
+  private async handleTaskDrop(
+    target: TaskTreeItem | undefined,
+    dragData: DragData,
+  ): Promise<void> {
+    if (!this.tasksJsonService) {
       return;
     }
 
-    const draggedGroupName = draggedGroupNames[0];
+    // Can't drop on special groups
+    if (
+      target?.groupName === SPECIAL_GROUPS.FAVORITES ||
+      target?.groupName === SPECIAL_GROUPS.RECENT
+    ) {
+      return;
+    }
+
+    // Determine target group and target task for ordering
+    let targetGroupName: string | undefined;
+    let targetTaskName: string | undefined;
+
+    if (target === undefined) {
+      // Dropped at root - no group change
+      return;
+    } else if (target.groupName !== undefined && target.task === undefined) {
+      // Dropped on a group - move to that group, append at end
+      targetGroupName = this.extractGroupName(target.groupName);
+    } else if (target.task !== undefined) {
+      // Dropped on a task - insert after this task
+      targetGroupName = target.sourceGroup;
+      targetTaskName = target.task.name;
+    } else {
+      return;
+    }
+
+    // Get workspace folder
+    const workspaceFolders = vscode.workspace.workspaceFolders;
+    if (!workspaceFolders || workspaceFolders.length === 0) {
+      return;
+    }
+
+    // For simplicity, use the first workspace folder
+    const workspaceFolder = workspaceFolders[0];
+    if (!workspaceFolder) {
+      return;
+    }
+
+    // Move each task to the target group
+    const taskName = dragData.names[0];
+    if (!taskName) {
+      return;
+    }
+
+    // Don't move a task onto itself
+    if (taskName === targetTaskName) {
+      return;
+    }
+
+    try {
+      if (targetTaskName) {
+        // Insert after the target task
+        await this.tasksJsonService.moveTaskAfter(
+          workspaceFolder,
+          taskName,
+          targetTaskName,
+          targetGroupName,
+        );
+      } else {
+        // Append at the end of the group
+        await this.tasksJsonService.moveTask(
+          workspaceFolder,
+          taskName,
+          targetGroupName,
+          -1,
+        );
+      }
+
+      // Refresh the view
+      this.refresh();
+    } catch (error) {
+      vscode.window.showErrorMessage(
+        vscode.l10n.t("message.failedToMoveTask", String(error)),
+      );
+    }
+  }
+
+  /**
+   * Handle dropping a group to reorder groups
+   */
+  private async handleGroupDrop(
+    target: TaskTreeItem | undefined,
+    dragData: DragData,
+  ): Promise<void> {
+    if (!this.groupOrderService) {
+      return;
+    }
+
+    if (dragData.names.length === 0) {
+      return;
+    }
+
+    const draggedGroupName = dragData.names[0];
     if (draggedGroupName === undefined) {
       return;
     }
@@ -284,6 +441,7 @@ export class TaskTreeProvider
   refresh(): void {
     this.taskCache.invalidate();
     this.viewCache.invalidate();
+    this.cachedTaskOrder = [];
     this._onDidChangeTreeData.fire();
   }
 
@@ -352,7 +510,23 @@ export class TaskTreeProvider
       task,
       undefined,
       this.historyService?.isFavorite(task),
+      undefined,
     );
+
+  /**
+   * Factory function to create a TaskTreeItem with source group
+   */
+  private readonly createItemWithSourceGroup =
+    (sourceGroup: string) =>
+    (task: vscode.Task): TaskTreeItem =>
+      new TaskTreeItem(
+        task.name,
+        vscode.TreeItemCollapsibleState.None,
+        task,
+        undefined,
+        this.historyService?.isFavorite(task),
+        sourceGroup,
+      );
 
   /**
    * Factory function to create a favorite TaskTreeItem
@@ -364,6 +538,7 @@ export class TaskTreeProvider
       task,
       undefined,
       true,
+      undefined,
     );
 
   private async getRootItems(): Promise<TaskTreeItem[]> {
@@ -373,11 +548,40 @@ export class TaskTreeProvider
       return [];
     }
 
+    // Fetch task order from tasks.json for all workspace folders
+    await this.updateTaskOrderCache();
+
     if (this.groupedView) {
       return this.getGroupedItems(tasks);
     } else {
       return this.viewCache.getSortedTasks(tasks, this.createFlatItem);
     }
+  }
+
+  /**
+   * Update cached task order from tasks.json files
+   */
+  private async updateTaskOrderCache(): Promise<void> {
+    if (this.cachedTaskOrder.length > 0) {
+      return; // Already cached
+    }
+
+    if (!this.tasksJsonService) {
+      return;
+    }
+
+    const workspaceFolders = vscode.workspace.workspaceFolders;
+    if (!workspaceFolders) {
+      return;
+    }
+
+    const allOrders: string[] = [];
+    for (const folder of workspaceFolders) {
+      const order = await this.tasksJsonService.getTaskOrder(folder);
+      allOrders.push(...order);
+    }
+
+    this.cachedTaskOrder = allOrders;
   }
 
   private getGroupedItems(tasks: vscode.Task[]): TaskTreeItem[] {
@@ -473,7 +677,7 @@ export class TaskTreeProvider
       return [];
     }
 
-    // Handle special groups
+    // Handle special groups - these items are not draggable to other groups
     if (groupName === SPECIAL_GROUPS.FAVORITES && this.historyService) {
       const favorites = this.historyService.getFavorites();
       const favoriteTasks = this.matchTasksToIdentifiers(
@@ -490,7 +694,7 @@ export class TaskTreeProvider
       return recentTasks.map(this.createFlatItem);
     }
 
-    // Handle regular groups
+    // Handle regular groups - use createItemWithSourceGroup to track source group for D&D
     const groupedResult = this.viewCache.getGroupedResult(
       cachedTasks,
       this.taskGrouper,
@@ -499,7 +703,8 @@ export class TaskTreeProvider
     return this.viewCache.getSortedGroupTasks(
       groupName,
       groupedResult,
-      this.createFlatItem,
+      this.createItemWithSourceGroup(groupName),
+      this.cachedTaskOrder,
     );
   }
 

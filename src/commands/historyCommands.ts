@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { COMMANDS } from "../constants.js";
 import type { ITaskHistoryService } from "../services/TaskHistoryService.js";
 import type { IGroupOrderService } from "../services/GroupOrderService.js";
+import type { ITasksJsonService } from "../services/TasksJsonService.js";
 import { getTaskFromArgWithWarning } from "../validators.js";
 import { log, showInfo, showWarning } from "../services/index.js";
 
@@ -63,6 +64,61 @@ export function createResetGroupOrderCommand(
       const message = vscode.l10n.t("message.groupOrderReset");
       log(message);
       showInfo(message);
+    },
+  );
+}
+
+/**
+ * Create the restore tasks.json from backup command handler
+ */
+export function createRestoreTasksJsonCommand(
+  tasksJsonService: ITasksJsonService,
+): vscode.Disposable {
+  return vscode.commands.registerCommand(
+    COMMANDS.RESTORE_TASKS_JSON,
+    async () => {
+      const workspaceFolders = vscode.workspace.workspaceFolders;
+      if (!workspaceFolders || workspaceFolders.length === 0) {
+        showWarning(vscode.l10n.t("message.noWorkspaceFolder"));
+        return;
+      }
+
+      // If multiple workspace folders, let user choose
+      let folder: vscode.WorkspaceFolder;
+      if (workspaceFolders.length === 1) {
+        const firstFolder = workspaceFolders[0];
+        if (!firstFolder) {
+          showWarning(vscode.l10n.t("message.noWorkspaceFolder"));
+          return;
+        }
+        folder = firstFolder;
+      } else {
+        const selected = await vscode.window.showWorkspaceFolderPick({
+          placeHolder: vscode.l10n.t("message.selectWorkspaceFolder"),
+        });
+        if (!selected) {
+          return;
+        }
+        folder = selected;
+      }
+
+      // Check if backup exists
+      const hasBackup = await tasksJsonService.hasBackup(folder);
+      if (!hasBackup) {
+        showWarning(vscode.l10n.t("message.noBackupFound"));
+        return;
+      }
+
+      // Confirm restore
+      const confirm = await vscode.window.showWarningMessage(
+        vscode.l10n.t("message.confirmRestore"),
+        { modal: true },
+        vscode.l10n.t("button.restore"),
+      );
+
+      if (confirm) {
+        await tasksJsonService.restoreFromBackup(folder);
+      }
     },
   );
 }
