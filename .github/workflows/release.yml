@@ -30,11 +30,8 @@ jobs:
       - name: Build for production
         run: pnpm run package
 
-      - name: Install vsce
-        run: pnpm add -g @vscode/vsce
-
       - name: Package extension
-        run: vsce package --no-dependencies
+        run: pnpm dlx @vscode/vsce package --no-dependencies
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -42,11 +39,10 @@ jobs:
           files: "*.vsix"
           generate_release_notes: true
 
-      # Uncomment to publish to VS Code Marketplace
-      # - name: Publish to VS Code Marketplace
-      #   run: vsce publish --no-dependencies
-      #   env:
-      #     VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - name: Publish to VS Code Marketplace
+        run: pnpm dlx @vscode/vsce publish --no-dependencies
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
       # Uncomment to publish to Open VSX Registry
       # - name: Publish to Open VSX

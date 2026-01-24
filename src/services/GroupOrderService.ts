@@ -64,13 +64,12 @@ export class GroupOrderService implements IGroupOrderService {
 
   async moveGroup(groupName: string, targetIndex: number): Promise<void> {
     const currentIndex = this.order.indexOf(groupName);
-    if (currentIndex === -1) {
-      return;
-    }
-
-    // Remove from current position
     const newOrder = [...this.order];
-    newOrder.splice(currentIndex, 1);
+
+    // Remove from current position if exists
+    if (currentIndex !== -1) {
+      newOrder.splice(currentIndex, 1);
+    }
 
     // Insert at new position
     const insertIndex = Math.max(0, Math.min(targetIndex, newOrder.length));

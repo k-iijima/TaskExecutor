@@ -7,6 +7,7 @@ import type * as vscode from "vscode";
 import type { ITaskTreeProvider } from "../types.js";
 import type { ITaskHistoryService } from "../services/TaskHistoryService.js";
 import type { IGroupOrderService } from "../services/GroupOrderService.js";
+import type { ITasksJsonService } from "../services/TasksJsonService.js";
 
 // Import all command creators
 import {
@@ -27,6 +28,7 @@ import {
   createToggleFavoriteCommand,
   createClearRecentTasksCommand,
   createResetGroupOrderCommand,
+  createRestoreTasksJsonCommand,
 } from "./historyCommands.js";
 
 // Re-export all
@@ -46,6 +48,7 @@ export {
   createToggleFavoriteCommand,
   createClearRecentTasksCommand,
   createResetGroupOrderCommand,
+  createRestoreTasksJsonCommand,
 };
 
 /**
@@ -56,6 +59,7 @@ export function registerCommands(
   taskTreeProvider: ITaskTreeProvider,
   historyService?: ITaskHistoryService,
   groupOrderService?: IGroupOrderService,
+  tasksJsonService?: ITasksJsonService,
 ): void {
   context.subscriptions.push(
     createRefreshCommand(taskTreeProvider),
@@ -77,5 +81,10 @@ export function registerCommands(
   // Register group order commands if service is provided
   if (groupOrderService) {
     context.subscriptions.push(createResetGroupOrderCommand(groupOrderService));
+  }
+
+  // Register tasks.json service commands if service is provided
+  if (tasksJsonService) {
+    context.subscriptions.push(createRestoreTasksJsonCommand(tasksJsonService));
   }
 }

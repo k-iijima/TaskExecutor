@@ -78,5 +78,12 @@ export {
   type IGroupOrderService,
 } from "./GroupOrderService.js";
 
+export {
+  TasksJsonService,
+  type ITasksJsonService,
+  type TaskJsonDefinition,
+  type TasksJsonContent,
+} from "./TasksJsonService.js";
+
 // Re-export IDisposable from types for convenience
 export type { IDisposable } from "../types.js";

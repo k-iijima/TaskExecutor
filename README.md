@@ -28,6 +28,18 @@ TaskExecutor is a simple and lightweight Visual Studio Code extension designed t
 - Categorize tasks by groups: Build, Test, Clean, Rebuild
 - Toggle between grouped and flat view
 
+### ⭐ Favorites & Recent Tasks
+
+- Mark frequently used tasks as favorites (★)
+- Quick access to recently executed tasks (⏱)
+
+### 🔀 Drag & Drop
+
+- Reorder tasks within a group by drag and drop
+- Move tasks between groups
+- Reorder groups themselves
+- Automatic backup before editing tasks.json
+
 ## Usage
 
 1. Click the **Task Executor** icon in the Activity Bar
@@ -36,11 +48,16 @@ TaskExecutor is a simple and lightweight Visual Studio Code extension designed t
 
 ### Commands
 
-| Command                            | Description                         |
-| ---------------------------------- | ----------------------------------- |
-| `TaskExecutor: Refresh Tasks`      | Refresh the task list               |
-| `TaskExecutor: Run Task from List` | Select and run a task via QuickPick |
-| `TaskExecutor: Toggle Group View`  | Toggle between grouped/flat view    |
+| Command                              | Description                           |
+| ------------------------------------ | ------------------------------------- |
+| `TaskExecutor: Refresh Tasks`        | Refresh the task list                 |
+| `TaskExecutor: Run Task from List`   | Select and run a task via QuickPick   |
+| `TaskExecutor: Toggle Group View`    | Toggle between grouped/flat view      |
+| `TaskExecutor: Toggle Favorite`      | Add/remove task from favorites        |
+| `TaskExecutor: Clear Recent Tasks`   | Clear recent tasks history            |
+| `TaskExecutor: Reset Group Order`    | Reset group order to default          |
+| `TaskExecutor: Restore tasks.json`   | Restore tasks.json from backup        |
+| `TaskExecutor: Open Task Definition` | Jump to task definition in tasks.json |
 
 ### Toolbar Buttons
 

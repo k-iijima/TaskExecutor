@@ -23,12 +23,14 @@ export interface IViewCache {
    * @param groupName - Name of the group
    * @param groupedResult - Grouped tasks result
    * @param createItem - Factory function to create TaskTreeItem
+   * @param taskOrder - Optional task order from tasks.json
    * @returns Cached or newly created sorted items for the group
    */
   getSortedGroupTasks(
     groupName: string,
     groupedResult: GroupedTasks,
     createItem: (task: vscode.Task) => TaskTreeItem,
+    taskOrder?: string[],
   ): TaskTreeItem[];
 
   /**
@@ -90,6 +92,7 @@ export class ViewCache implements IViewCache {
     groupName: string,
     groupedResult: GroupedTasks,
     createItem: (task: vscode.Task) => TaskTreeItem,
+    taskOrder?: string[],
   ): TaskTreeItem[] {
     this.cachedSortedGroupTasks ??= new Map();
 
@@ -103,12 +106,35 @@ export class ViewCache implements IViewCache {
       return [];
     }
 
-    const sortedItems = [...tasksInGroup]
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map(createItem);
+    // Sort by tasks.json order if provided, otherwise sort alphabetically
+    let sortedTasks: vscode.Task[];
+    if (taskOrder && taskOrder.length > 0) {
+      sortedTasks = [...tasksInGroup].sort((a, b) => {
+        const indexA = taskOrder.indexOf(a.name);
+        const indexB = taskOrder.indexOf(b.name);
+        // Tasks not in taskOrder go to the end, sorted alphabetically
+        if (indexA === -1 && indexB === -1) {
+          return a.name.localeCompare(b.name);
+        }
+        if (indexA === -1) {
+          return 1;
+        }
+        if (indexB === -1) {
+          return -1;
+        }
+        return indexA - indexB;
+      });
+    } else {
+      // No custom order, sort alphabetically
+      sortedTasks = [...tasksInGroup].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+    }
 
-    this.cachedSortedGroupTasks.set(groupName, sortedItems);
-    return sortedItems;
+    const items = sortedTasks.map(createItem);
+
+    this.cachedSortedGroupTasks.set(groupName, items);
+    return items;
   }
 
   getGroupedResult(tasks: vscode.Task[], grouper: ITaskGrouper): GroupedTasks {

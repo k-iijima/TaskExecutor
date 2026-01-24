@@ -28,6 +28,18 @@ TaskExecutor は、ワークスペースに定義されたタスクをシンプ�
 - Build、Test、Clean、Rebuildなどのグループ別にタスクを分類表示
 - グループ表示とフラット表示を切り替え可能
 
+### ⭐ お気に入り＆直近タスク
+
+- よく使うタスクをお気に入りに登録（★）
+- 最近実行したタスクにすぐアクセス（⏱）
+
+### 🔀 ドラッグ＆ドロップ
+
+- グループ内でタスクをドラッグ＆ドロップで並び替え
+- タスクを別のグループに移動
+- グループ自体の並び替え
+- tasks.json編集時に自動バックアップ
+
 ## 使い方
 
 1. アクティビティバーの **Task Executor** アイコンをクリック
@@ -36,11 +48,16 @@ TaskExecutor は、ワークスペースに定義されたタスクをシンプ�
 
 ### コマンド
 
-| コマンド                           | 説明                                |
-| ---------------------------------- | ----------------------------------- |
-| `TaskExecutor: Refresh Tasks`      | タスク一覧を更新                    |
-| `TaskExecutor: Run Task from List` | QuickPickでタスクを選択して実行     |
-| `TaskExecutor: Toggle Group View`  | グループ表示/フラット表示を切り替え |
+| コマンド                             | 説明                                |
+| ------------------------------------ | ----------------------------------- |
+| `TaskExecutor: Refresh Tasks`        | タスク一覧を更新                    |
+| `TaskExecutor: Run Task from List`   | QuickPickでタスクを選択して実行     |
+| `TaskExecutor: Toggle Group View`    | グループ表示/フラット表示を切り替え |
+| `TaskExecutor: Toggle Favorite`      | お気に入りに追加/削除               |
+| `TaskExecutor: Clear Recent Tasks`   | 直近タスク履歴をクリア              |
+| `TaskExecutor: Reset Group Order`    | グループ順序をデフォルトにリセット  |
+| `TaskExecutor: Restore tasks.json`   | バックアップからtasks.jsonを復元    |
+| `TaskExecutor: Open Task Definition` | tasks.jsonのタスク定義にジャンプ    |
 
 ### ツールバーボタン
 
