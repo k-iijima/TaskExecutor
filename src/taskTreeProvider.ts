@@ -14,6 +14,12 @@ import type {
   TaskIdentifier,
 } from "./services/TaskHistoryService.js";
 import { matchesTaskIdentifier } from "./services/TaskHistoryService.js";
+import type { IGroupOrderService } from "./services/GroupOrderService.js";
+
+/**
+ * MIME type for tree view drag and drop
+ */
+const TREE_MIME_TYPE = "application/vnd.code.tree.taskexecutorview";
 
 /**
  * Special group names for favorites and recent tasks
@@ -93,6 +99,7 @@ export class TaskTreeItem extends vscode.TreeItem {
 export class TaskTreeProvider
   implements
     vscode.TreeDataProvider<TaskTreeItem>,
+    vscode.TreeDragAndDropController<TaskTreeItem>,
     ITaskTreeProvider,
     vscode.Disposable
 {
@@ -103,11 +110,16 @@ export class TaskTreeProvider
     TaskTreeItem | undefined | null | void
   > = this._onDidChangeTreeData.event;
 
+  // Drag and drop configuration
+  readonly dropMimeTypes: readonly string[] = [TREE_MIME_TYPE];
+  readonly dragMimeTypes: readonly string[] = [TREE_MIME_TYPE];
+
   private groupedView: boolean;
   private readonly taskCache: ITaskCache;
   private readonly taskGrouper: ITaskGrouper;
   private readonly viewCache: IViewCache;
   private historyService: ITaskHistoryService | null = null;
+  private groupOrderService: IGroupOrderService | null = null;
   private readonly disposables: vscode.Disposable[] = [];
 
   /**
@@ -146,6 +158,124 @@ export class TaskTreeProvider
         this._onDidChangeTreeData.fire();
       }),
     );
+  }
+
+  /**
+   * Set the group order service for drag and drop reordering
+   */
+  setGroupOrderService(service: IGroupOrderService): void {
+    this.groupOrderService = service;
+
+    // Listen for order changes
+    this.disposables.push(
+      service.onDidChangeOrder(() => {
+        this.viewCache.invalidate();
+        this._onDidChangeTreeData.fire();
+      }),
+    );
+  }
+
+  /**
+   * Handle drag start - add dragged items to data transfer
+   */
+  handleDrag(
+    source: readonly TaskTreeItem[],
+    dataTransfer: vscode.DataTransfer,
+    _token: vscode.CancellationToken,
+  ): void {
+    // Only allow dragging group items (not tasks or special groups)
+    const groupItems = source.filter(
+      (item): item is TaskTreeItem & { groupName: string } =>
+        item.groupName !== undefined &&
+        item.groupName !== SPECIAL_GROUPS.FAVORITES &&
+        item.groupName !== SPECIAL_GROUPS.RECENT &&
+        item.task === undefined,
+    );
+
+    if (groupItems.length > 0) {
+      const groupNames = groupItems.map((item) => item.groupName);
+      dataTransfer.set(
+        TREE_MIME_TYPE,
+        new vscode.DataTransferItem(JSON.stringify(groupNames)),
+      );
+    }
+  }
+
+  /**
+   * Handle drop - reorder groups
+   */
+  async handleDrop(
+    target: TaskTreeItem | undefined,
+    dataTransfer: vscode.DataTransfer,
+    _token: vscode.CancellationToken,
+  ): Promise<void> {
+    if (!this.groupOrderService) {
+      return;
+    }
+
+    const transferItem = dataTransfer.get(TREE_MIME_TYPE);
+    if (!transferItem) {
+      return;
+    }
+
+    let draggedGroupNames: string[];
+    try {
+      draggedGroupNames = JSON.parse(await transferItem.asString()) as string[];
+    } catch {
+      return;
+    }
+
+    if (draggedGroupNames.length === 0) {
+      return;
+    }
+
+    const draggedGroupName = draggedGroupNames[0];
+    if (draggedGroupName === undefined) {
+      return;
+    }
+
+    // Can't drop on special groups
+    if (
+      target?.groupName === SPECIAL_GROUPS.FAVORITES ||
+      target?.groupName === SPECIAL_GROUPS.RECENT
+    ) {
+      return;
+    }
+
+    // Determine target index
+    const currentOrder = this.groupOrderService.getOrder();
+    let targetIndex: number;
+
+    if (target === undefined) {
+      // Dropped at root - move to end
+      targetIndex = currentOrder.length - 1;
+    } else if (target.groupName !== undefined && target.task === undefined) {
+      // Dropped on a group - extract the base group name (remove count)
+      const targetGroupName = target.groupName;
+      const baseGroupName = this.extractGroupName(targetGroupName);
+      targetIndex = currentOrder.indexOf(baseGroupName);
+      if (targetIndex === -1) {
+        targetIndex = currentOrder.length - 1;
+      }
+    } else {
+      return;
+    }
+
+    // Move the group
+    const baseSourceName = this.extractGroupName(draggedGroupName);
+    await this.groupOrderService.moveGroup(baseSourceName, targetIndex);
+  }
+
+  /**
+   * Extract the base group name from a label that may include count
+   * e.g., "Build (3)" -> "Build"
+   */
+  private extractGroupName(label: string): string {
+    const match = /^(.+?)\s*\(\d+\)$/.exec(label);
+    if (match?.[1] === undefined) {
+      return label;
+    }
+    return match[1];
   }
 
   /**
@@ -289,9 +419,14 @@ export class TaskTreeProvider
       this.taskGrouper,
     );
 
-    const { groups, sortedGroupNames } = groupedResult;
+    const { groups } = groupedResult;
 
-    for (const groupName of sortedGroupNames) {
+    // Use custom order if available, otherwise use default sorted order
+    const groupNames = this.groupOrderService
+      ? this.getOrderedGroupNames(groups, this.groupOrderService.getOrder())
+      : groupedResult.sortedGroupNames;
+
+    for (const groupName of groupNames) {
       const tasksInGroup = groups.get(groupName) ?? [];
       items.push(
         new TaskTreeItem(
@@ -304,6 +439,32 @@ export class TaskTreeProvider
     }
 
     return items;
+  }
+
+  /**
+   * Get group names ordered by custom order, including only groups that have tasks
+   */
+  private getOrderedGroupNames(
+    groups: Map<string, vscode.Task[]>,
+    customOrder: string[],
+  ): string[] {
+    const existingGroups = new Set(groups.keys());
+    const orderedNames: string[] = [];
+
+    // Add groups in custom order
+    for (const name of customOrder) {
+      if (existingGroups.has(name)) {
+        orderedNames.push(name);
+        existingGroups.delete(name);
+      }
+    }
+
+    // Add any remaining groups (new groups not in custom order)
+    for (const name of existingGroups) {
+      orderedNames.push(name);
+    }
+
+    return orderedNames;
   }
 
   private getTasksInGroup(groupName: string): TaskTreeItem[] {

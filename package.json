@@ -106,6 +106,12 @@
         "title": "%commands.clearRecentTasks.title%",
         "category": "TaskExecutor",
         "icon": "$(clear-all)"
+      },
+      {
+        "command": "taskexecutor.resetGroupOrder",
+        "title": "%commands.resetGroupOrder.title%",
+        "category": "TaskExecutor",
+        "icon": "$(discard)"
       }
     ],
     "menus": {

@@ -11,7 +11,8 @@ export type CommandId =
   | "taskexecutor.runTaskFromList"
   | "taskexecutor.toggleGroup"
   | "taskexecutor.toggleFavorite"
-  | "taskexecutor.clearRecentTasks";
+  | "taskexecutor.clearRecentTasks"
+  | "taskexecutor.resetGroupOrder";
 
 /**
  * Command IDs - single source of truth
@@ -26,6 +27,7 @@ export const COMMANDS: Readonly<{
   TOGGLE_GROUP: "taskexecutor.toggleGroup";
   TOGGLE_FAVORITE: "taskexecutor.toggleFavorite";
   CLEAR_RECENT: "taskexecutor.clearRecentTasks";
+  RESET_GROUP_ORDER: "taskexecutor.resetGroupOrder";
 }> = {
   REFRESH: "taskexecutor.refresh",
   RUN_NEW_TERMINAL: "taskexecutor.runTaskNewTerminal",
@@ -35,6 +37,7 @@ export const COMMANDS: Readonly<{
   TOGGLE_GROUP: "taskexecutor.toggleGroup",
   TOGGLE_FAVORITE: "taskexecutor.toggleFavorite",
   CLEAR_RECENT: "taskexecutor.clearRecentTasks",
+  RESET_GROUP_ORDER: "taskexecutor.resetGroupOrder",
 };
 
 /**

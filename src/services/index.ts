@@ -73,5 +73,10 @@ export {
   type TaskIdentifier,
 } from "./TaskHistoryService.js";
 
+export {
+  GroupOrderService,
+  type IGroupOrderService,
+} from "./GroupOrderService.js";
+
 // Re-export IDisposable from types for convenience
 export type { IDisposable } from "../types.js";

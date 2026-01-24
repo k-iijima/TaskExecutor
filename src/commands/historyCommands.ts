@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { COMMANDS } from "../constants.js";
 import type { ITaskHistoryService } from "../services/TaskHistoryService.js";
+import type { IGroupOrderService } from "../services/GroupOrderService.js";
 import { getTaskFromArgWithWarning } from "../validators.js";
 import { log, showInfo, showWarning } from "../services/index.js";
 
@@ -47,4 +48,21 @@ export function createClearRecentTasksCommand(
     log(message);
     showInfo(message);
   });
+}
+
+/**
+ * Create the reset group order command handler
+ */
+export function createResetGroupOrderCommand(
+  groupOrderService: IGroupOrderService,
+): vscode.Disposable {
+  return vscode.commands.registerCommand(
+    COMMANDS.RESET_GROUP_ORDER,
+    async () => {
+      await groupOrderService.resetToDefault();
+      const message = vscode.l10n.t("message.groupOrderReset");
+      log(message);
+      showInfo(message);
+    },
+  );
 }

@@ -8,6 +8,7 @@ import {
   isServicesInitialized,
   CONFIG_SECTION,
   TaskHistoryService,
+  GroupOrderService,
 } from "./services/index.js";
 import type { IDebouncedRefresh } from "./types.js";
 
@@ -33,10 +34,15 @@ export function activate(context: vscode.ExtensionContext): void {
   const historyService = new TaskHistoryService(context);
   taskTreeProvider.setHistoryService(historyService);
 
-  // Create tree view
+  // Create group order service for drag and drop reordering
+  const groupOrderService = new GroupOrderService(context);
+  taskTreeProvider.setGroupOrderService(groupOrderService);
+
+  // Create tree view with drag and drop support
   const treeView = vscode.window.createTreeView("taskExecutorView", {
     treeDataProvider: taskTreeProvider,
     showCollapseAll: true,
+    dragAndDropController: taskTreeProvider,
   });
 
   // Register output channel for disposal (managed solely through subscriptions)
@@ -44,7 +50,12 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(outputChannel);
 
   // Register all commands
-  registerCommands(context, taskTreeProvider, historyService);
+  registerCommands(
+    context,
+    taskTreeProvider,
+    historyService,
+    groupOrderService,
+  );
 
   // Setup debounced auto-refresh (mutable to allow reconfiguration)
   let debounceHandler: IDebouncedRefresh = createDebouncedRefresh(

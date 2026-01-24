@@ -6,6 +6,7 @@
 import type * as vscode from "vscode";
 import type { ITaskTreeProvider } from "../types.js";
 import type { ITaskHistoryService } from "../services/TaskHistoryService.js";
+import type { IGroupOrderService } from "../services/GroupOrderService.js";
 
 // Import all command creators
 import {
@@ -25,6 +26,7 @@ import { createOpenTaskDefinitionCommand } from "./definitionCommands.js";
 import {
   createToggleFavoriteCommand,
   createClearRecentTasksCommand,
+  createResetGroupOrderCommand,
 } from "./historyCommands.js";
 
 // Re-export all
@@ -40,7 +42,11 @@ export {
   createRunTaskFromListCommand,
 };
 export { createOpenTaskDefinitionCommand };
-export { createToggleFavoriteCommand, createClearRecentTasksCommand };
+export {
+  createToggleFavoriteCommand,
+  createClearRecentTasksCommand,
+  createResetGroupOrderCommand,
+};
 
 /**
  * Register all command handlers
@@ -49,6 +55,7 @@ export function registerCommands(
   context: vscode.ExtensionContext,
   taskTreeProvider: ITaskTreeProvider,
   historyService?: ITaskHistoryService,
+  groupOrderService?: IGroupOrderService,
 ): void {
   context.subscriptions.push(
     createRefreshCommand(taskTreeProvider),
@@ -65,5 +72,10 @@ export function registerCommands(
       createToggleFavoriteCommand(historyService),
       createClearRecentTasksCommand(historyService),
     );
+  }
+
+  // Register group order commands if service is provided
+  if (groupOrderService) {
+    context.subscriptions.push(createResetGroupOrderCommand(groupOrderService));
   }
 }
