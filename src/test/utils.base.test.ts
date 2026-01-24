@@ -1,6 +1,10 @@
 import * as assert from "assert";
 import * as vscode from "vscode";
-import { escapeRegExp, getShellCommand } from "../utils.js";
+import {
+  escapeRegExp,
+  getShellCommand,
+  isCancellationError,
+} from "../utils.js";
 import { LoggingService, formatError } from "../services/LoggingService.js";
 import {
   createMockConfigService,
@@ -364,5 +368,36 @@ suite("Utils - logError Test Suite", () => {
       loggingService.logError("Test context", undefined);
       loggingService.logError("Test context", 42);
     });
+  });
+});
+
+suite("Utils - isCancellationError Test Suite", () => {
+  test("should return true for error with name 'Canceled'", () => {
+    const error = new Error("Some message");
+    error.name = "Canceled";
+    assert.strictEqual(isCancellationError(error), true);
+  });
+
+  test("should return true for error with message 'Canceled'", () => {
+    const error = new Error("Canceled");
+    assert.strictEqual(isCancellationError(error), true);
+  });
+
+  test("should return false for regular Error", () => {
+    const error = new Error("Some other error");
+    assert.strictEqual(isCancellationError(error), false);
+  });
+
+  test("should return false for non-Error values", () => {
+    assert.strictEqual(isCancellationError("string error"), false);
+    assert.strictEqual(isCancellationError(123), false);
+    assert.strictEqual(isCancellationError(null), false);
+    assert.strictEqual(isCancellationError(undefined), false);
+    assert.strictEqual(isCancellationError({ message: "Canceled" }), false);
+  });
+
+  test("should return false for TypeError or other named errors", () => {
+    const error = new TypeError("Type error message");
+    assert.strictEqual(isCancellationError(error), false);
   });
 });

@@ -309,6 +309,6 @@ suite("Command Factory Functions Test Suite", () => {
   test("registerCommands should be a function that accepts context and provider", () => {
     // Just verify it's a callable function
     assert.strictEqual(typeof registerCommands, "function");
-    assert.strictEqual(registerCommands.length, 2); // Takes 2 arguments
+    assert.strictEqual(registerCommands.length, 3); // Takes 3 arguments (context, provider, historyService?)
   });
 });

@@ -66,5 +66,12 @@ export {
   type IJsonParserService,
 } from "./JsonParserService.js";
 
+export {
+  TaskHistoryService,
+  matchesTaskIdentifier,
+  type ITaskHistoryService,
+  type TaskIdentifier,
+} from "./TaskHistoryService.js";
+
 // Re-export IDisposable from types for convenience
 export type { IDisposable } from "../types.js";

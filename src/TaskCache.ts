@@ -1,6 +1,7 @@
 import type * as vscode from "vscode";
 import type { ITaskFetcher } from "./types.js";
 import { TASK_FETCH } from "./constants.js";
+import { isCancellationError } from "./utils.js";
 
 /**
  * Interface for task cache operations
@@ -123,6 +124,11 @@ export class TaskCache implements ITaskCache {
       return this.fetchTasksWithRetry(retryCount + 1);
     } catch (error) {
       this.fetchPromise = null;
+      // Silently handle cancellation errors - these are expected when
+      // the tree view is disposed or refreshed rapidly
+      if (isCancellationError(error)) {
+        return [];
+      }
       throw error;
     }
   }

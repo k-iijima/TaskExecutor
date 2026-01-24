@@ -2,6 +2,23 @@
 // for the documentation about the tasks.json format
 {
 	"version": "2.0.0",
+	"problemMatchers": [
+		{
+			"name": "esbuild-watch",
+			"owner": "esbuild",
+			"source": "esbuild",
+			"fileLocation": ["relative", "${workspaceFolder}"],
+			"pattern": {
+				"regexp": "^✘ \\[ERROR\\] (.*)$",
+				"message": 1
+			},
+			"background": {
+				"activeOnStart": true,
+				"beginsPattern": "^\\[watch\\] build started",
+				"endsPattern": "^\\[watch\\] build finished"
+			}
+		}
+	],
 	"tasks": [
 		{
             "label": "watch",
@@ -9,6 +26,9 @@
                 "npm: watch:tsc",
                 "npm: watch:esbuild"
             ],
+            "dependsOrder": "parallel",
+            "isBackground": true,
+            "problemMatcher": [],
             "presentation": {
                 "reveal": "never"
             },
@@ -21,7 +41,7 @@
             "type": "npm",
             "script": "watch:esbuild",
             "group": "build",
-            "problemMatcher": "$esbuild-watch",
+            "problemMatcher": ["$esbuild-watch"],
             "isBackground": true,
             "label": "npm: watch:esbuild",
             "presentation": {
@@ -59,6 +79,85 @@
 				"npm: watch-tests"
 			],
 			"problemMatcher": []
+		},
+		// ========================================
+		// デバッグ用サンプルタスク
+		// ========================================
+		{
+			"label": "debug: Hello World",
+			"type": "shell",
+			"command": "echo 'Hello, TaskExecutor!'",
+			"group": "none",
+			"presentation": {
+				"reveal": "always",
+				"panel": "new"
+			}
+		},
+		{
+			"label": "debug: List Files",
+			"type": "shell",
+			"command": "ls -la",
+			"group": "none",
+			"presentation": {
+				"reveal": "always"
+			}
+		},
+		{
+			"label": "debug: Show Date",
+			"type": "shell",
+			"command": "date",
+			"group": "none"
+		},
+		{
+			"label": "debug: Sleep Task",
+			"type": "shell",
+			"command": "echo 'Starting...' && sleep 2 && echo 'Done!'",
+			"group": "none",
+			"presentation": {
+				"reveal": "always"
+			}
+		},
+		{
+			"label": "test: Run All Tests",
+			"type": "shell",
+			"command": "pnpm run test:xvfb",
+			"group": {
+				"kind": "test",
+				"isDefault": true
+			},
+			"presentation": {
+				"reveal": "always",
+				"panel": "dedicated"
+			}
+		},
+		{
+			"label": "lint: Check Code",
+			"type": "shell",
+			"command": "pnpm run lint",
+			"group": "none",
+			"problemMatcher": ["$eslint-stylish"]
+		},
+		{
+			"label": "debug: Environment Info",
+			"type": "shell",
+			"command": "echo 'Node:' && node --version && echo 'pnpm:' && pnpm --version",
+			"group": "none"
+		},
+		{
+			"label": "debug: Grouped Task A",
+			"type": "shell",
+			"command": "echo 'Task A executed'",
+			"group": {
+				"kind": "build"
+			}
+		},
+		{
+			"label": "debug: Grouped Task B",
+			"type": "shell",
+			"command": "echo 'Task B executed'",
+			"group": {
+				"kind": "build"
+			}
 		}
 	]
 }

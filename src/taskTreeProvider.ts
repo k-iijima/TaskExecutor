@@ -9,6 +9,19 @@ import type { ITaskTreeProvider, ITaskFetcher } from "./types.js";
 import { TaskCache, defaultTaskFetcher, type ITaskCache } from "./TaskCache.js";
 import { TaskGrouper, type ITaskGrouper } from "./TaskGrouper.js";
 import { ViewCache, type IViewCache } from "./ViewCache.js";
+import type {
+  ITaskHistoryService,
+  TaskIdentifier,
+} from "./services/TaskHistoryService.js";
+import { matchesTaskIdentifier } from "./services/TaskHistoryService.js";
+
+/**
+ * Special group names for favorites and recent tasks
+ */
+export const SPECIAL_GROUPS = {
+  FAVORITES: "★ Favorites",
+  RECENT: "⏱ Recent",
+} as const;
 
 /**
  * Represents a tree item for tasks
@@ -24,14 +37,19 @@ export class TaskTreeItem extends vscode.TreeItem {
     public override readonly collapsibleState: vscode.TreeItemCollapsibleState,
     public readonly task?: vscode.Task,
     public readonly groupName?: string,
+    public readonly isFavorite?: boolean,
   ) {
     super(label, collapsibleState);
 
     if (task) {
       // Task item configuration
-      this.contextValue = CONTEXT_VALUES.TASK;
+      this.contextValue = isFavorite
+        ? CONTEXT_VALUES.FAVORITE_TASK
+        : CONTEXT_VALUES.TASK;
       this.tooltip = this.getTaskTooltip(task);
-      this.iconPath = new vscode.ThemeIcon("symbol-event");
+      this.iconPath = new vscode.ThemeIcon(
+        isFavorite ? "star-full" : "symbol-event",
+      );
       this.command = {
         command: COMMANDS.OPEN_DEFINITION,
         title: vscode.l10n.t("command.openTaskDefinition.title"),
@@ -39,8 +57,16 @@ export class TaskTreeItem extends vscode.TreeItem {
       };
     } else if (groupName) {
       // Group item configuration
-      this.contextValue = CONTEXT_VALUES.TASK_GROUP;
-      this.iconPath = new vscode.ThemeIcon("folder");
+      if (groupName === SPECIAL_GROUPS.FAVORITES) {
+        this.contextValue = CONTEXT_VALUES.FAVORITES_GROUP;
+        this.iconPath = new vscode.ThemeIcon("star-full");
+      } else if (groupName === SPECIAL_GROUPS.RECENT) {
+        this.contextValue = CONTEXT_VALUES.RECENT_GROUP;
+        this.iconPath = new vscode.ThemeIcon("history");
+      } else {
+        this.contextValue = CONTEXT_VALUES.TASK_GROUP;
+        this.iconPath = new vscode.ThemeIcon("folder");
+      }
     }
   }
 
@@ -81,6 +107,8 @@ export class TaskTreeProvider
   private readonly taskCache: ITaskCache;
   private readonly taskGrouper: ITaskGrouper;
   private readonly viewCache: IViewCache;
+  private historyService: ITaskHistoryService | null = null;
+  private readonly disposables: vscode.Disposable[] = [];
 
   /**
    * Create a new TaskTreeProvider
@@ -97,6 +125,27 @@ export class TaskTreeProvider
     this.taskCache = new TaskCache(taskFetcher);
     this.taskGrouper = new TaskGrouper();
     this.viewCache = viewCache;
+  }
+
+  /**
+   * Set the history service for favorites and recent tasks
+   */
+  setHistoryService(service: ITaskHistoryService): void {
+    this.historyService = service;
+
+    // Listen for changes
+    this.disposables.push(
+      service.onDidChangeFavorites(() => {
+        this.viewCache.invalidate();
+        this._onDidChangeTreeData.fire();
+      }),
+    );
+    this.disposables.push(
+      service.onDidChangeRecent(() => {
+        this.viewCache.invalidate();
+        this._onDidChangeTreeData.fire();
+      }),
+    );
   }
 
   /**
@@ -155,6 +204,10 @@ export class TaskTreeProvider
    */
   dispose(): void {
     this._onDidChangeTreeData.dispose();
+    for (const d of this.disposables) {
+      d.dispose();
+    }
+    this.disposables.length = 0;
   }
 
   // Private methods
@@ -163,7 +216,25 @@ export class TaskTreeProvider
    * Factory function to create a flat TaskTreeItem from a task
    */
   private readonly createFlatItem = (task: vscode.Task): TaskTreeItem =>
-    new TaskTreeItem(task.name, vscode.TreeItemCollapsibleState.None, task);
+    new TaskTreeItem(
+      task.name,
+      vscode.TreeItemCollapsibleState.None,
+      task,
+      undefined,
+      this.historyService?.isFavorite(task),
+    );
+
+  /**
+   * Factory function to create a favorite TaskTreeItem
+   */
+  private readonly createFavoriteItem = (task: vscode.Task): TaskTreeItem =>
+    new TaskTreeItem(
+      task.name,
+      vscode.TreeItemCollapsibleState.None,
+      task,
+      undefined,
+      true,
+    );
 
   private async getRootItems(): Promise<TaskTreeItem[]> {
     const tasks = await this.getTasks();
@@ -180,6 +251,39 @@ export class TaskTreeProvider
   }
 
   private getGroupedItems(tasks: vscode.Task[]): TaskTreeItem[] {
+    const items: TaskTreeItem[] = [];
+
+    // Add favorites group if there are any
+    if (this.historyService) {
+      const favorites = this.historyService.getFavorites();
+      const favoriteTasks = this.matchTasksToIdentifiers(tasks, favorites);
+      if (favoriteTasks.length > 0) {
+        items.push(
+          new TaskTreeItem(
+            `${SPECIAL_GROUPS.FAVORITES} (${favoriteTasks.length})`,
+            vscode.TreeItemCollapsibleState.Expanded,
+            undefined,
+            SPECIAL_GROUPS.FAVORITES,
+          ),
+        );
+      }
+
+      // Add recent group if there are any
+      const recent = this.historyService.getRecentTasks();
+      const recentTasks = this.matchTasksToIdentifiers(tasks, recent);
+      if (recentTasks.length > 0) {
+        items.push(
+          new TaskTreeItem(
+            `${SPECIAL_GROUPS.RECENT} (${recentTasks.length})`,
+            vscode.TreeItemCollapsibleState.Collapsed,
+            undefined,
+            SPECIAL_GROUPS.RECENT,
+          ),
+        );
+      }
+    }
+
+    // Add regular groups
     const groupedResult = this.viewCache.getGroupedResult(
       tasks,
       this.taskGrouper,
@@ -187,24 +291,45 @@ export class TaskTreeProvider
 
     const { groups, sortedGroupNames } = groupedResult;
 
-    return sortedGroupNames.map((groupName) => {
+    for (const groupName of sortedGroupNames) {
       const tasksInGroup = groups.get(groupName) ?? [];
-      return new TaskTreeItem(
-        `${groupName} (${tasksInGroup.length})`,
-        vscode.TreeItemCollapsibleState.Expanded,
-        undefined,
-        groupName,
+      items.push(
+        new TaskTreeItem(
+          `${groupName} (${tasksInGroup.length})`,
+          vscode.TreeItemCollapsibleState.Expanded,
+          undefined,
+          groupName,
+        ),
       );
-    });
+    }
+
+    return items;
   }
 
   private getTasksInGroup(groupName: string): TaskTreeItem[] {
-    // Ensure grouped result is available
     const cachedTasks = this.taskCache.getCachedTasks();
     if (cachedTasks === null) {
       return [];
     }
 
+    // Handle special groups
+    if (groupName === SPECIAL_GROUPS.FAVORITES && this.historyService) {
+      const favorites = this.historyService.getFavorites();
+      const favoriteTasks = this.matchTasksToIdentifiers(
+        cachedTasks,
+        favorites,
+      );
+      return favoriteTasks.map(this.createFavoriteItem);
+    }
+
+    if (groupName === SPECIAL_GROUPS.RECENT && this.historyService) {
+      const recent = this.historyService.getRecentTasks();
+      const recentTasks = this.matchTasksToIdentifiers(cachedTasks, recent);
+      // Keep in order (most recent first)
+      return recentTasks.map(this.createFlatItem);
+    }
+
+    // Handle regular groups
     const groupedResult = this.viewCache.getGroupedResult(
       cachedTasks,
       this.taskGrouper,
@@ -215,5 +340,24 @@ export class TaskTreeProvider
       groupedResult,
       this.createFlatItem,
     );
+  }
+
+  /**
+   * Match tasks to stored identifiers, maintaining identifier order
+   */
+  private matchTasksToIdentifiers(
+    tasks: vscode.Task[],
+    identifiers: TaskIdentifier[],
+  ): vscode.Task[] {
+    const result: vscode.Task[] = [];
+
+    for (const identifier of identifiers) {
+      const task = tasks.find((t) => matchesTaskIdentifier(t, identifier));
+      if (task) {
+        result.push(task);
+      }
+    }
+
+    return result;
   }
 }

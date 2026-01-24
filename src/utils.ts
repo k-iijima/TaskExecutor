@@ -52,3 +52,16 @@ export function getShellCommand(task: vscode.Task): string | undefined {
 
   return undefined;
 }
+
+/**
+ * Check if an error is a CancellationError from VS Code
+ * @param error - The error to check
+ * @returns True if the error is a cancellation error
+ */
+export function isCancellationError(error: unknown): boolean {
+  if (error instanceof Error) {
+    // VS Code throws errors with name "Canceled" when operations are cancelled
+    return error.name === "Canceled" || error.message === "Canceled";
+  }
+  return false;
+}

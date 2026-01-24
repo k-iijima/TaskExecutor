@@ -9,7 +9,9 @@ export type CommandId =
   | "taskexecutor.runTaskActiveTerminal"
   | "taskexecutor.openTaskDefinition"
   | "taskexecutor.runTaskFromList"
-  | "taskexecutor.toggleGroup";
+  | "taskexecutor.toggleGroup"
+  | "taskexecutor.toggleFavorite"
+  | "taskexecutor.clearRecentTasks";
 
 /**
  * Command IDs - single source of truth
@@ -22,6 +24,8 @@ export const COMMANDS: Readonly<{
   OPEN_DEFINITION: "taskexecutor.openTaskDefinition";
   RUN_FROM_LIST: "taskexecutor.runTaskFromList";
   TOGGLE_GROUP: "taskexecutor.toggleGroup";
+  TOGGLE_FAVORITE: "taskexecutor.toggleFavorite";
+  CLEAR_RECENT: "taskexecutor.clearRecentTasks";
 }> = {
   REFRESH: "taskexecutor.refresh",
   RUN_NEW_TERMINAL: "taskexecutor.runTaskNewTerminal",
@@ -29,6 +33,8 @@ export const COMMANDS: Readonly<{
   OPEN_DEFINITION: "taskexecutor.openTaskDefinition",
   RUN_FROM_LIST: "taskexecutor.runTaskFromList",
   TOGGLE_GROUP: "taskexecutor.toggleGroup",
+  TOGGLE_FAVORITE: "taskexecutor.toggleFavorite",
+  CLEAR_RECENT: "taskexecutor.clearRecentTasks",
 };
 
 /**
@@ -39,7 +45,12 @@ export const TERMINAL_NAME = "Task Executor";
 /**
  * Context value type for tree items
  */
-export type ContextValue = "task" | "taskGroup";
+export type ContextValue =
+  | "task"
+  | "taskGroup"
+  | "favoriteTask"
+  | "favoritesGroup"
+  | "recentGroup";
 
 /**
  * Tree item context values for view/item/context menus
@@ -47,9 +58,15 @@ export type ContextValue = "task" | "taskGroup";
 export const CONTEXT_VALUES: Readonly<{
   TASK: "task";
   TASK_GROUP: "taskGroup";
+  FAVORITE_TASK: "favoriteTask";
+  FAVORITES_GROUP: "favoritesGroup";
+  RECENT_GROUP: "recentGroup";
 }> = {
   TASK: "task",
   TASK_GROUP: "taskGroup",
+  FAVORITE_TASK: "favoriteTask",
+  FAVORITES_GROUP: "favoritesGroup",
+  RECENT_GROUP: "recentGroup",
 };
 
 /**

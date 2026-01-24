@@ -7,6 +7,7 @@ import {
   logError,
   isServicesInitialized,
   CONFIG_SECTION,
+  TaskHistoryService,
 } from "./services/index.js";
 import type { IDebouncedRefresh } from "./types.js";
 
@@ -28,6 +29,10 @@ export function activate(context: vscode.ExtensionContext): void {
   // Create task tree provider
   const taskTreeProvider = new TaskTreeProvider(defaultGroupedView);
 
+  // Create task history service for favorites and recent tasks
+  const historyService = new TaskHistoryService(context);
+  taskTreeProvider.setHistoryService(historyService);
+
   // Create tree view
   const treeView = vscode.window.createTreeView("taskExecutorView", {
     treeDataProvider: taskTreeProvider,
@@ -39,7 +44,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(outputChannel);
 
   // Register all commands
-  registerCommands(context, taskTreeProvider);
+  registerCommands(context, taskTreeProvider, historyService);
 
   // Setup debounced auto-refresh (mutable to allow reconfiguration)
   let debounceHandler: IDebouncedRefresh = createDebouncedRefresh(
@@ -93,8 +98,14 @@ export function activate(context: vscode.ExtensionContext): void {
     debounceHandler.debouncedRefresh();
   };
 
-  // Watch for task changes
-  const taskStartListener = vscode.tasks.onDidStartTask(triggerRefresh);
+  // Watch for task changes and record recent tasks
+  const taskStartListener = vscode.tasks.onDidStartTask((e) => {
+    triggerRefresh();
+    // Record task in recent history
+    historyService.recordRecentTask(e.execution.task).catch((error) => {
+      logError("Failed to record recent task", error);
+    });
+  });
   const taskEndListener = vscode.tasks.onDidEndTask(triggerRefresh);
 
   // Watch for tasks.json changes
@@ -110,6 +121,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     treeView,
     taskTreeProvider,
+    historyService,
     configChangeListener,
     taskStartListener,
     taskEndListener,

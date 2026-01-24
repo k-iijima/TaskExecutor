@@ -5,6 +5,7 @@
 
 import type * as vscode from "vscode";
 import type { ITaskTreeProvider } from "../types.js";
+import type { ITaskHistoryService } from "../services/TaskHistoryService.js";
 
 // Import all command creators
 import {
@@ -21,6 +22,11 @@ import {
 
 import { createOpenTaskDefinitionCommand } from "./definitionCommands.js";
 
+import {
+  createToggleFavoriteCommand,
+  createClearRecentTasksCommand,
+} from "./historyCommands.js";
+
 // Re-export all
 export { handleOperationError } from "./errorHandlers.js";
 export {
@@ -34,6 +40,7 @@ export {
   createRunTaskFromListCommand,
 };
 export { createOpenTaskDefinitionCommand };
+export { createToggleFavoriteCommand, createClearRecentTasksCommand };
 
 /**
  * Register all command handlers
@@ -41,6 +48,7 @@ export { createOpenTaskDefinitionCommand };
 export function registerCommands(
   context: vscode.ExtensionContext,
   taskTreeProvider: ITaskTreeProvider,
+  historyService?: ITaskHistoryService,
 ): void {
   context.subscriptions.push(
     createRefreshCommand(taskTreeProvider),
@@ -50,4 +58,12 @@ export function registerCommands(
     createRunTaskFromListCommand(taskTreeProvider),
     createToggleGroupCommand(taskTreeProvider),
   );
+
+  // Register history-related commands if history service is provided
+  if (historyService) {
+    context.subscriptions.push(
+      createToggleFavoriteCommand(historyService),
+      createClearRecentTasksCommand(historyService),
+    );
+  }
 }

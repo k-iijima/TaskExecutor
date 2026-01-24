@@ -10,6 +10,9 @@ node_modules
 # Coverage
 coverage/
 
+# Sample project for debugging
+.sample-project/
+
 # OS files
 .DS_Store
 Thumbs.db
