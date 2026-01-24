@@ -1,193 +1,139 @@
-import * as vscode from 'vscode';
-import { TaskTreeProvider } from './taskTreeProvider';
+import * as vscode from "vscode";
+import { TaskTreeProvider } from "./taskTreeProvider.js";
+import { registerCommands, createDebouncedRefresh } from "./commands/index.js";
+import {
+  initializeServices,
+  log,
+  logError,
+  isServicesInitialized,
+  CONFIG_SECTION,
+} from "./services/index.js";
+import type { IDebouncedRefresh } from "./types.js";
 
-// 正規表現の特殊文字をエスケープ
-function escapeRegExp(string: string): string {
-	return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * Extension activation entry point
+ */
+export function activate(context: vscode.ExtensionContext): void {
+  // Initialize all services first (associated with context)
+  const services = initializeServices(context);
+  const { config: configService, logging: loggingService } = services;
+
+  log(vscode.l10n.t("log.extensionActive"));
+
+  // Get initial configuration using ConfigService
+  const defaultGroupedView = configService.get("DEFAULT_GROUPED_VIEW");
+  // Use explicit type to allow ESLint to understand the variable can change
+  let refreshDebounceMs: number = configService.get("REFRESH_DEBOUNCE_MS");
+
+  // Create task tree provider
+  const taskTreeProvider = new TaskTreeProvider(defaultGroupedView);
+
+  // Create tree view
+  const treeView = vscode.window.createTreeView("taskExecutorView", {
+    treeDataProvider: taskTreeProvider,
+    showCollapseAll: true,
+  });
+
+  // Register output channel for disposal (managed solely through subscriptions)
+  const outputChannel = loggingService.getOutputChannel();
+  context.subscriptions.push(outputChannel);
+
+  // Register all commands
+  registerCommands(context, taskTreeProvider);
+
+  // Setup debounced auto-refresh (mutable to allow reconfiguration)
+  let debounceHandler: IDebouncedRefresh = createDebouncedRefresh(
+    taskTreeProvider,
+    refreshDebounceMs,
+  );
+
+  // Create a disposable for the debounce cleanup
+  const debounceCleanup: vscode.Disposable = {
+    dispose: () => {
+      debounceHandler.cancel();
+    },
+  };
+
+  // Watch for configuration changes
+  const configChangeListener = vscode.workspace.onDidChangeConfiguration(
+    (e) => {
+      try {
+        if (e.affectsConfiguration(CONFIG_SECTION)) {
+          const newDebounceMs = configService.get("REFRESH_DEBOUNCE_MS");
+
+          // Only recreate debounce handler if value changed
+          if (newDebounceMs !== refreshDebounceMs) {
+            log(
+              vscode.l10n.t(
+                "log.configurationChanged",
+                String(refreshDebounceMs),
+                String(newDebounceMs),
+              ),
+            );
+            debounceHandler.cancel();
+            refreshDebounceMs = newDebounceMs;
+            debounceHandler = createDebouncedRefresh(
+              taskTreeProvider,
+              refreshDebounceMs,
+            );
+          }
+
+          // Refresh to apply any view-related configuration changes
+          taskTreeProvider.refresh();
+        }
+      } catch (error) {
+        logError(vscode.l10n.t("log.errorHandlingConfigChange"), error);
+      }
+    },
+  );
+
+  // Trigger debounced refresh - debouncedRefresh is a synchronous function
+  // that only schedules a timeout, so no error handling is needed
+  const triggerRefresh = (): void => {
+    debounceHandler.debouncedRefresh();
+  };
+
+  // Watch for task changes
+  const taskStartListener = vscode.tasks.onDidStartTask(triggerRefresh);
+  const taskEndListener = vscode.tasks.onDidEndTask(triggerRefresh);
+
+  // Watch for tasks.json changes
+  const tasksJsonWatcher = vscode.workspace.createFileSystemWatcher(
+    "**/.vscode/tasks.json",
+  );
+  const onTasksJsonChange = tasksJsonWatcher.onDidChange(triggerRefresh);
+  const onTasksJsonCreate = tasksJsonWatcher.onDidCreate(triggerRefresh);
+  const onTasksJsonDelete = tasksJsonWatcher.onDidDelete(triggerRefresh);
+
+  // Register disposables - all cleanup happens through VS Code's subscription system
+  // Order matters: taskTreeProvider should be disposed after treeView to avoid stale references
+  context.subscriptions.push(
+    treeView,
+    taskTreeProvider,
+    configChangeListener,
+    taskStartListener,
+    taskEndListener,
+    tasksJsonWatcher,
+    onTasksJsonChange,
+    onTasksJsonCreate,
+    onTasksJsonDelete,
+    debounceCleanup,
+  );
 }
 
-export function activate(context: vscode.ExtensionContext) {
-	console.log('TaskExecutor is now active!');
-
-	// タスクツリープロバイダーの作成
-	const taskTreeProvider = new TaskTreeProvider();
-
-	// TreeViewの登録
-	const treeView = vscode.window.createTreeView('taskExecutorView', {
-		treeDataProvider: taskTreeProvider,
-		showCollapseAll: true
-	});
-
-	// タスク更新コマンド
-	const refreshCommand = vscode.commands.registerCommand('taskexecutor.refresh', () => {
-		taskTreeProvider.refresh();
-		vscode.window.showInformationMessage('Task list refreshed');
-	});
-
-	// タスクオブジェクトを取得するヘルパー関数
-	const getTaskFromArg = (taskOrItem: vscode.Task | { task?: vscode.Task }): vscode.Task | undefined => {
-		if ('task' in taskOrItem && taskOrItem.task) {
-			return taskOrItem.task;
-		}
-		if ('name' in taskOrItem) {
-			return taskOrItem as vscode.Task;
-		}
-		return undefined;
-	};
-
-	// シェルコマンドを取得するヘルパー関数
-	const getShellCommand = (task: vscode.Task): string | undefined => {
-		const execution = task.execution;
-		if (execution instanceof vscode.ShellExecution) {
-			if (typeof execution.commandLine === 'string') {
-				return execution.commandLine;
-			} else if (execution.command) {
-				const cmd = typeof execution.command === 'string' ? execution.command : execution.command.value;
-				const args = execution.args?.map(arg => typeof arg === 'string' ? arg : arg.value).join(' ') || '';
-				return args ? `${cmd} ${args}` : cmd;
-			}
-		}
-		return undefined;
-	};
-
-	// 新しいターミナルでタスク実行コマンド
-	const runTaskNewTerminalCommand = vscode.commands.registerCommand('taskexecutor.runTaskNewTerminal', async (taskOrItem: vscode.Task | { task?: vscode.Task }) => {
-		const task = getTaskFromArg(taskOrItem);
-		if (task) {
-			try {
-				await vscode.tasks.executeTask(task);
-				vscode.window.showInformationMessage(`Task "${task.name}" started in new terminal`);
-			} catch (error) {
-				vscode.window.showErrorMessage(`Failed to run task: ${error}`);
-			}
-		}
-	});
-
-	// アクティブターミナルでタスク実行コマンド
-	const runTaskActiveTerminalCommand = vscode.commands.registerCommand('taskexecutor.runTaskActiveTerminal', async (taskOrItem: vscode.Task | { task?: vscode.Task }) => {
-		const task = getTaskFromArg(taskOrItem);
-		if (!task) {
-			return;
-		}
-
-		const command = getShellCommand(task);
-		if (!command) {
-			vscode.window.showWarningMessage('This task does not have a shell command');
-			return;
-		}
-
-		let terminal = vscode.window.activeTerminal;
-		if (!terminal) {
-			terminal = vscode.window.createTerminal('Task Executor');
-		}
-		terminal.show();
-		terminal.sendText(command);
-		vscode.window.showInformationMessage(`Task "${task.name}" sent to active terminal`);
-	});
-
-	// タスク定義を開くコマンド
-	const openTaskDefinitionCommand = vscode.commands.registerCommand('taskexecutor.openTaskDefinition', async (task: vscode.Task) => {
-		if (!task) {
-			return;
-		}
-
-		try {
-			// ワークスペースフォルダを取得
-			const workspaceFolder = task.scope as vscode.WorkspaceFolder | undefined;
-			if (!workspaceFolder || typeof workspaceFolder === 'number') {
-				vscode.window.showWarningMessage('Cannot locate task definition file');
-				return;
-			}
-
-			// tasks.jsonのパスを構築
-			const tasksJsonPath = vscode.Uri.joinPath(workspaceFolder.uri, '.vscode', 'tasks.json');
-
-			// ファイルが存在するか確認
-			try {
-				await vscode.workspace.fs.stat(tasksJsonPath);
-			} catch {
-				vscode.window.showWarningMessage('tasks.json not found');
-				return;
-			}
-
-			// ファイルを開く
-			const document = await vscode.workspace.openTextDocument(tasksJsonPath);
-			const editor = await vscode.window.showTextDocument(document);
-
-			// タスク名でファイル内を検索してジャンプ
-			const text = document.getText();
-			const taskLabelPattern = new RegExp(`"label"\\s*:\\s*"${escapeRegExp(task.name)}"`, 'i');
-			const match = taskLabelPattern.exec(text);
-
-			if (match) {
-				const position = document.positionAt(match.index);
-				editor.selection = new vscode.Selection(position, position);
-				editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenter);
-			}
-		} catch (error) {
-			vscode.window.showErrorMessage(`Failed to open task definition: ${error}`);
-		}
-	});
-
-	// タスクをQuickPickから選択して実行
-	const runTaskFromListCommand = vscode.commands.registerCommand('taskexecutor.runTaskFromList', async () => {
-		const tasks = await vscode.tasks.fetchTasks();
-		
-		if (tasks.length === 0) {
-			vscode.window.showInformationMessage('No tasks found');
-			return;
-		}
-
-		const items = tasks.map(task => ({
-			label: task.name,
-			description: task.source,
-			detail: task.definition.type ? `Type: ${task.definition.type}` : undefined,
-			task: task
-		}));
-
-		const selected = await vscode.window.showQuickPick(items, {
-			placeHolder: 'Select a task to run',
-			matchOnDescription: true,
-			matchOnDetail: true
-		});
-
-		if (selected) {
-			try {
-				await vscode.tasks.executeTask(selected.task);
-				vscode.window.showInformationMessage(`Task "${selected.task.name}" started`);
-			} catch (error) {
-				vscode.window.showErrorMessage(`Failed to run task: ${error}`);
-			}
-		}
-	});
-
-	// グループ表示の切り替えコマンド
-	const toggleGroupCommand = vscode.commands.registerCommand('taskexecutor.toggleGroup', () => {
-		taskTreeProvider.toggleGroupedView();
-		const mode = taskTreeProvider.isGroupedView() ? 'Grouped' : 'Flat';
-		vscode.window.showInformationMessage(`Task view: ${mode}`);
-	});
-
-	// タスクの変更を監視して自動更新
-	const taskStartListener = vscode.tasks.onDidStartTask(() => {
-		taskTreeProvider.refresh();
-	});
-
-	const taskEndListener = vscode.tasks.onDidEndTask(() => {
-		taskTreeProvider.refresh();
-	});
-
-	context.subscriptions.push(
-		treeView,
-		refreshCommand,
-		runTaskNewTerminalCommand,
-		runTaskActiveTerminalCommand,
-		openTaskDefinitionCommand,
-		runTaskFromListCommand,
-		toggleGroupCommand,
-		taskStartListener,
-		taskEndListener
-	);
+/**
+ * Extension deactivation cleanup
+ * Services are automatically disposed via context.subscriptions
+ * Note: Logging before disposal as output channel may not be available after
+ */
+export function deactivate(): void {
+  // Log before services are disposed (if still available)
+  if (isServicesInitialized()) {
+    try {
+      log(vscode.l10n.t("log.extensionDeactivating"));
+    } catch {
+      // Ignore logging errors during deactivation
+    }
+  }
+  // Services are automatically disposed via context.subscriptions
 }
-
-export function deactivate() {}

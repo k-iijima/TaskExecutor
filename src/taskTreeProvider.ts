@@ -1,203 +1,219 @@
-import * as vscode from 'vscode';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as vscode from "vscode";
+import {
+  COMMANDS,
+  CONTEXT_VALUES,
+  getTaskGroupDisplayName,
+} from "./constants.js";
+import { TASK_TREE_ITEM_BRAND } from "./types.js";
+import type { ITaskTreeProvider, ITaskFetcher } from "./types.js";
+import { TaskCache, defaultTaskFetcher, type ITaskCache } from "./TaskCache.js";
+import { TaskGrouper, type ITaskGrouper } from "./TaskGrouper.js";
+import { ViewCache, type IViewCache } from "./ViewCache.js";
 
 /**
- * タスクツリーの項目を表すクラス
+ * Represents a tree item for tasks
  */
 export class TaskTreeItem extends vscode.TreeItem {
-    constructor(
-        public readonly label: string,
-        public readonly collapsibleState: vscode.TreeItemCollapsibleState,
-        public readonly task?: vscode.Task,
-        public readonly groupName?: string
-    ) {
-        super(label, collapsibleState);
+  /**
+   * Brand symbol for type identification across extension contexts
+   */
+  readonly [TASK_TREE_ITEM_BRAND] = true;
 
-        if (task) {
-            // タスク項目の設定
-            this.contextValue = 'task';
-            this.tooltip = this.getTaskTooltip(task);
-            this.iconPath = new vscode.ThemeIcon('symbol-event');
-            this.command = {
-                command: 'taskexecutor.openTaskDefinition',
-                title: 'Open Task Definition',
-                arguments: [task]
-            };
-        } else if (groupName) {
-            // グループ項目の設定
-            this.contextValue = 'taskGroup';
-            this.iconPath = new vscode.ThemeIcon('folder');
-        }
-    }
+  constructor(
+    public override readonly label: string,
+    public override readonly collapsibleState: vscode.TreeItemCollapsibleState,
+    public readonly task?: vscode.Task,
+    public readonly groupName?: string,
+  ) {
+    super(label, collapsibleState);
 
-    private getTaskTooltip(task: vscode.Task): string {
-        const parts: string[] = [];
-        parts.push(`Name: ${task.name}`);
-        parts.push(`Source: ${task.source}`);
-        if (task.definition.type) {
-            parts.push(`Type: ${task.definition.type}`);
-        }
-        if (task.group) {
-            parts.push(`Group: ${this.getGroupDisplayName(task.group)}`);
-        }
-        return parts.join('\n');
+    if (task) {
+      // Task item configuration
+      this.contextValue = CONTEXT_VALUES.TASK;
+      this.tooltip = this.getTaskTooltip(task);
+      this.iconPath = new vscode.ThemeIcon("symbol-event");
+      this.command = {
+        command: COMMANDS.OPEN_DEFINITION,
+        title: vscode.l10n.t("command.openTaskDefinition.title"),
+        arguments: [task],
+      };
+    } else if (groupName) {
+      // Group item configuration
+      this.contextValue = CONTEXT_VALUES.TASK_GROUP;
+      this.iconPath = new vscode.ThemeIcon("folder");
     }
+  }
 
-    private getGroupDisplayName(group: vscode.TaskGroup): string {
-        if (group === vscode.TaskGroup.Build) {
-            return 'Build';
-        } else if (group === vscode.TaskGroup.Test) {
-            return 'Test';
-        } else if (group === vscode.TaskGroup.Clean) {
-            return 'Clean';
-        } else if (group === vscode.TaskGroup.Rebuild) {
-            return 'Rebuild';
-        }
-        return 'Other';
+  private getTaskTooltip(task: vscode.Task): string {
+    const parts: string[] = [];
+    parts.push(`${vscode.l10n.t("tooltip.name")}: ${task.name}`);
+    parts.push(`${vscode.l10n.t("tooltip.source")}: ${task.source}`);
+    if (task.definition.type) {
+      parts.push(`${vscode.l10n.t("tooltip.type")}: ${task.definition.type}`);
     }
+    if (task.group) {
+      parts.push(
+        `${vscode.l10n.t("tooltip.group")}: ${getTaskGroupDisplayName(task.group)}`,
+      );
+    }
+    return parts.join("\n");
+  }
 }
 
 /**
- * タスクツリーデータプロバイダー
+ * Tree data provider for tasks
+ * Provides hierarchical task data for VS Code's TreeView
  */
-export class TaskTreeProvider implements vscode.TreeDataProvider<TaskTreeItem> {
-    private _onDidChangeTreeData: vscode.EventEmitter<TaskTreeItem | undefined | null | void> = new vscode.EventEmitter<TaskTreeItem | undefined | null | void>();
-    readonly onDidChangeTreeData: vscode.Event<TaskTreeItem | undefined | null | void> = this._onDidChangeTreeData.event;
+export class TaskTreeProvider
+  implements
+    vscode.TreeDataProvider<TaskTreeItem>,
+    ITaskTreeProvider,
+    vscode.Disposable
+{
+  private readonly _onDidChangeTreeData = new vscode.EventEmitter<
+    TaskTreeItem | undefined | null | void
+  >();
+  readonly onDidChangeTreeData: vscode.Event<
+    TaskTreeItem | undefined | null | void
+  > = this._onDidChangeTreeData.event;
 
-    private groupedView: boolean = true;
-    private cachedTasks: vscode.Task[] = [];
+  private groupedView: boolean;
+  private readonly taskCache: ITaskCache;
+  private readonly taskGrouper: ITaskGrouper;
+  private readonly viewCache: IViewCache;
 
-    constructor() {}
+  /**
+   * Create a new TaskTreeProvider
+   * @param defaultGroupedView - Initial view mode (true for grouped, false for flat)
+   * @param taskFetcher - Optional task fetcher for dependency injection (useful for testing)
+   * @param viewCache - Optional view cache for dependency injection (useful for testing)
+   */
+  constructor(
+    defaultGroupedView: boolean = true,
+    taskFetcher: ITaskFetcher = defaultTaskFetcher,
+    viewCache: IViewCache = new ViewCache(),
+  ) {
+    this.groupedView = defaultGroupedView;
+    this.taskCache = new TaskCache(taskFetcher);
+    this.taskGrouper = new TaskGrouper();
+    this.viewCache = viewCache;
+  }
 
-    /**
-     * ツリーを更新
-     */
-    refresh(): void {
-        this._onDidChangeTreeData.fire();
+  /**
+   * Refresh the tree view by clearing cache and firing change event
+   */
+  refresh(): void {
+    this.taskCache.invalidate();
+    this.viewCache.invalidate();
+    this._onDidChangeTreeData.fire();
+  }
+
+  /**
+   * Toggle between grouped and flat view
+   */
+  toggleGroupedView(): void {
+    this.groupedView = !this.groupedView;
+    this.viewCache.invalidate();
+    this._onDidChangeTreeData.fire();
+  }
+
+  /**
+   * Check if currently in grouped view mode
+   */
+  isGroupedView(): boolean {
+    return this.groupedView;
+  }
+
+  /**
+   * Get cached tasks or fetch if not cached
+   */
+  async getTasks(): Promise<vscode.Task[]> {
+    return this.taskCache.getTasks();
+  }
+
+  /**
+   * Get the tree item representation of an element
+   */
+  getTreeItem(element: TaskTreeItem): vscode.TreeItem {
+    return element;
+  }
+
+  /**
+   * Get children of an element or root items
+   */
+  async getChildren(element?: TaskTreeItem): Promise<TaskTreeItem[]> {
+    if (element === undefined) {
+      return this.getRootItems();
+    } else if (element.groupName !== undefined) {
+      return this.getTasksInGroup(element.groupName);
+    }
+    return [];
+  }
+
+  /**
+   * Dispose of the tree provider resources
+   */
+  dispose(): void {
+    this._onDidChangeTreeData.dispose();
+  }
+
+  // Private methods
+
+  /**
+   * Factory function to create a flat TaskTreeItem from a task
+   */
+  private readonly createFlatItem = (task: vscode.Task): TaskTreeItem =>
+    new TaskTreeItem(task.name, vscode.TreeItemCollapsibleState.None, task);
+
+  private async getRootItems(): Promise<TaskTreeItem[]> {
+    const tasks = await this.getTasks();
+
+    if (tasks.length === 0) {
+      return [];
     }
 
-    /**
-     * グループ表示の切り替え
-     */
-    toggleGroupedView(): void {
-        this.groupedView = !this.groupedView;
-        this.refresh();
+    if (this.groupedView) {
+      return this.getGroupedItems(tasks);
+    } else {
+      return this.viewCache.getSortedTasks(tasks, this.createFlatItem);
+    }
+  }
+
+  private getGroupedItems(tasks: vscode.Task[]): TaskTreeItem[] {
+    const groupedResult = this.viewCache.getGroupedResult(
+      tasks,
+      this.taskGrouper,
+    );
+
+    const { groups, sortedGroupNames } = groupedResult;
+
+    return sortedGroupNames.map((groupName) => {
+      const tasksInGroup = groups.get(groupName) ?? [];
+      return new TaskTreeItem(
+        `${groupName} (${tasksInGroup.length})`,
+        vscode.TreeItemCollapsibleState.Expanded,
+        undefined,
+        groupName,
+      );
+    });
+  }
+
+  private getTasksInGroup(groupName: string): TaskTreeItem[] {
+    // Ensure grouped result is available
+    const cachedTasks = this.taskCache.getCachedTasks();
+    if (cachedTasks === null) {
+      return [];
     }
 
-    /**
-     * グループ表示かどうかを取得
-     */
-    isGroupedView(): boolean {
-        return this.groupedView;
-    }
+    const groupedResult = this.viewCache.getGroupedResult(
+      cachedTasks,
+      this.taskGrouper,
+    );
 
-    getTreeItem(element: TaskTreeItem): vscode.TreeItem {
-        return element;
-    }
-
-    async getChildren(element?: TaskTreeItem): Promise<TaskTreeItem[]> {
-        if (!element) {
-            // ルートレベル
-            return this.getRootItems();
-        } else if (element.groupName) {
-            // グループ内のタスク
-            return this.getTasksInGroup(element.groupName);
-        }
-        return [];
-    }
-
-    private async getRootItems(): Promise<TaskTreeItem[]> {
-        // タスクを取得
-        this.cachedTasks = await vscode.tasks.fetchTasks();
-
-        if (this.cachedTasks.length === 0) {
-            return [new TaskTreeItem('No tasks found', vscode.TreeItemCollapsibleState.None)];
-        }
-
-        if (this.groupedView) {
-            // グループ化表示
-            return this.getGroupedItems();
-        } else {
-            // フラット表示
-            return this.getFlatItems();
-        }
-    }
-
-    private getGroupedItems(): TaskTreeItem[] {
-        const groups = new Map<string, vscode.Task[]>();
-
-        // タスクをグループ別に分類
-        for (const task of this.cachedTasks) {
-            const groupName = this.getTaskGroupName(task);
-            if (!groups.has(groupName)) {
-                groups.set(groupName, []);
-            }
-            groups.get(groupName)!.push(task);
-        }
-
-        // グループをソートしてTreeItemを作成
-        const sortedGroups = Array.from(groups.keys()).sort((a, b) => {
-            // 標準グループを優先
-            const order = ['Build', 'Test', 'Clean', 'Rebuild', 'None', 'Other'];
-            const aIndex = order.indexOf(a) !== -1 ? order.indexOf(a) : order.length;
-            const bIndex = order.indexOf(b) !== -1 ? order.indexOf(b) : order.length;
-            return aIndex - bIndex;
-        });
-
-        return sortedGroups.map(groupName => 
-            new TaskTreeItem(
-                `${groupName} (${groups.get(groupName)!.length})`,
-                vscode.TreeItemCollapsibleState.Expanded,
-                undefined,
-                groupName
-            )
-        );
-    }
-
-    private getFlatItems(): TaskTreeItem[] {
-        return this.cachedTasks
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .map(task => 
-                new TaskTreeItem(
-                    task.name,
-                    vscode.TreeItemCollapsibleState.None,
-                    task
-                )
-            );
-    }
-
-    private getTasksInGroup(groupName: string): TaskTreeItem[] {
-        return this.cachedTasks
-            .filter(task => this.getTaskGroupName(task) === groupName)
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .map(task => 
-                new TaskTreeItem(
-                    task.name,
-                    vscode.TreeItemCollapsibleState.None,
-                    task
-                )
-            );
-    }
-
-    private getTaskGroupName(task: vscode.Task): string {
-        if (!task.group) {
-            return 'None';
-        }
-
-        // TaskGroupのIDを取得
-        const group = task.group;
-        if (group === vscode.TaskGroup.Build) {
-            return 'Build';
-        } else if (group === vscode.TaskGroup.Test) {
-            return 'Test';
-        } else if (group === vscode.TaskGroup.Clean) {
-            return 'Clean';
-        } else if (group === vscode.TaskGroup.Rebuild) {
-            return 'Rebuild';
-        }
-
-        // 他の場合はソース名をグループとして使用
-        return task.source || 'Other';
-    }
+    return this.viewCache.getSortedGroupTasks(
+      groupName,
+      groupedResult,
+      this.createFlatItem,
+    );
+  }
 }

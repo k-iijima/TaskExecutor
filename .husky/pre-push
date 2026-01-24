@@ -1,0 +1,10 @@
+#!/bin/sh
+# Pre-push hook: Run tests before pushing
+
+echo "🧪 Running tests before push..."
+
+# Run type check and lint
+pnpm run check-types
+pnpm run lint
+
+echo "✅ Pre-push checks passed!"

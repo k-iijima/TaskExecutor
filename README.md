@@ -1,57 +1,79 @@
 # TaskExecutor
 
-VS Codeのタスクを一覧表示・実行・グループ化できる拡張機能です。
+[![CI](https://github.com/k-iijima/TaskExecutor/actions/workflows/ci.yml/badge.svg)](https://github.com/k-iijima/TaskExecutor/actions/workflows/ci.yml)
+[![Release](https://github.com/k-iijima/TaskExecutor/actions/workflows/release.yml/badge.svg)](https://github.com/k-iijima/TaskExecutor/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![VS Code Engine](https://img.shields.io/badge/VS%20Code-%5E1.96.0-blue.svg)](https://code.visualstudio.com/)
+[![Node.js](https://img.shields.io/badge/Node.js-20.x%20%7C%2022.x-green.svg)](https://nodejs.org/)
 
-## 機能
+TaskExecutor is a simple and lightweight Visual Studio Code extension designed to let you view, organize, and run workspace tasks with minimal friction. It focuses on doing just what is needed — no more, no less — providing a clean task list, optional grouped views, and quick execution so you can run your tasks easily without leaving the editor.
 
-### 📋 タスク一覧表示
-- アクティビティバーの「Task Executor」アイコンからタスク一覧を確認できます
-- ワークスペースのtasks.jsonや、他の拡張機能が提供するタスクをすべて表示
+**English** | [日本語](README.ja.md)
 
-### ▶️ タスク実行
-- 一覧からタスクをクリックして直接実行
-- QuickPickからタスクを選択して実行（コマンドパレットから `TaskExecutor: Run Task from List`）
-- 各タスクの横にある再生ボタンから実行
+## Features
 
-### 📁 グループ化表示
-- Build、Test、Clean、Rebuildなどのグループ別にタスクを分類表示
-- グループ表示とフラット表示を切り替え可能
+### 📋 Task List View
 
-## 使い方
+- View all tasks from the "Task Executor" icon in the Activity Bar
+- Displays tasks from workspace tasks.json and other extensions
 
-1. アクティビティバーの **Task Executor** アイコンをクリック
-2. タスク一覧が表示されます（グループ別）
-3. タスクをクリックするか、再生ボタンを押して実行
+### ▶️ Task Execution
 
-### コマンド
+- Click a task in the list to execute directly
+- Select and run tasks via QuickPick (`TaskExecutor: Run Task from List`)
+- Execute using the play button next to each task
 
-| コマンド | 説明 |
-|---------|------|
-| `TaskExecutor: Refresh Tasks` | タスク一覧を更新 |
-| `TaskExecutor: Run Task from List` | QuickPickでタスクを選択して実行 |
-| `TaskExecutor: Toggle Group View` | グループ表示/フラット表示を切り替え |
+### 📁 Grouped View
 
-### ツールバーボタン
+- Categorize tasks by groups: Build, Test, Clean, Rebuild
+- Toggle between grouped and flat view
 
-- 🔄 **Refresh**: タスク一覧を更新
-- 📁 **Toggle Group**: 表示モードの切り替え
-- ▶️ **Run from List**: QuickPickからタスク実行
+## Usage
 
-## 開発・デバッグ
+1. Click the **Task Executor** icon in the Activity Bar
+2. View the task list (grouped by default)
+3. Click a task or press the play button to execute
+
+### Commands
+
+| Command                            | Description                         |
+| ---------------------------------- | ----------------------------------- |
+| `TaskExecutor: Refresh Tasks`      | Refresh the task list               |
+| `TaskExecutor: Run Task from List` | Select and run a task via QuickPick |
+| `TaskExecutor: Toggle Group View`  | Toggle between grouped/flat view    |
+
+### Toolbar Buttons
+
+- 🔄 **Refresh**: Refresh the task list
+- 📁 **Toggle Group**: Switch view mode
+- ▶️ **Run from List**: Execute task via QuickPick
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed build instructions.
+
+### Dev Container / GitHub Codespaces
+
+This project includes a Dev Container configuration. You can:
+
+- **VS Code**: Click "Reopen in Container" when prompted
+- **GitHub Codespaces**: Click "Code" → "Codespaces" → "Create codespace"
+
+### Local Development
 
 ```bash
-# 依存関係のインストール
-npm install
+# Install dependencies
+pnpm install
 
-# コンパイル
-npm run compile
+# Compile
+pnpm run compile
 
-# ウォッチモード
-npm run watch
+# Watch mode
+pnpm run watch
 ```
 
-デバッグするには、VS Codeで **F5** を押して拡張機能開発ホストを起動してください。
+To debug, press **F5** in VS Code to launch the Extension Development Host.
 
-## ライセンス
+## License
 
 MIT

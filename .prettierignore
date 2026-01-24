@@ -1,0 +1,20 @@
+# Build outputs
+dist/
+out/
+*.js.map
+
+# Dependencies
+node_modules/
+
+# Test outputs
+.vscode-test/
+coverage/
+
+# Package manager
+pnpm-lock.yaml
+
+# VS Code specific
+.vscode/
+
+# Other
+*.vsix

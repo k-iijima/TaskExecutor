@@ -3,20 +3,41 @@
   "displayName": "TaskExecutor",
   "description": "VS Code Task list viewer and executor with grouping support",
   "version": "0.0.1",
+  "publisher": "kiijima",
+  "license": "MIT",
+  "packageManager": "pnpm@10.28.0",
+  "type": "module",
+  "icon": "images/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/k-iijima/TaskExecutor"
+  },
+  "bugs": {
+    "url": "https://github.com/k-iijima/TaskExecutor/issues"
+  },
+  "homepage": "https://github.com/k-iijima/TaskExecutor#readme",
   "engines": {
-    "vscode": "^1.108.1"
+    "vscode": "^1.96.0"
   },
   "categories": [
-    "Other"
+    "Visualization",
+    "Debuggers"
   ],
-  "activationEvents": [],
+  "keywords": [
+    "task",
+    "tasks",
+    "runner",
+    "executor",
+    "build",
+    "automation"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "viewsContainers": {
       "activitybar": [
         {
           "id": "taskExecutor",
-          "title": "Task Executor",
+          "title": "%viewsContainers.activitybar.taskExecutor.title%",
           "icon": "$(tasklist)"
         }
       ]
@@ -25,42 +46,66 @@
       "taskExecutor": [
         {
           "id": "taskExecutorView",
-          "name": "Tasks",
+          "name": "%views.taskExecutor.taskExecutorView.name%",
           "icon": "$(tasklist)",
           "contextualTitle": "Task Executor"
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "taskExecutorView",
+        "contents": "%viewsWelcome.taskExecutorView.contents%"
+      }
+    ],
     "commands": [
       {
         "command": "taskexecutor.refresh",
-        "title": "Refresh Tasks",
+        "title": "%commands.refresh.title%",
         "category": "TaskExecutor",
         "icon": "$(refresh)"
       },
       {
         "command": "taskexecutor.runTaskNewTerminal",
-        "title": "Run Task (New Terminal)",
+        "title": "%commands.runTaskNewTerminal.title%",
         "category": "TaskExecutor",
         "icon": "$(play)"
       },
       {
         "command": "taskexecutor.runTaskActiveTerminal",
-        "title": "Run Task (Active Terminal)",
+        "title": "%commands.runTaskActiveTerminal.title%",
         "category": "TaskExecutor",
         "icon": "$(terminal)"
       },
       {
         "command": "taskexecutor.runTaskFromList",
-        "title": "Run Task from List",
+        "title": "%commands.runTaskFromList.title%",
         "category": "TaskExecutor",
         "icon": "$(play-circle)"
       },
       {
         "command": "taskexecutor.toggleGroup",
-        "title": "Toggle Group View",
+        "title": "%commands.toggleGroup.title%",
         "category": "TaskExecutor",
         "icon": "$(list-tree)"
+      },
+      {
+        "command": "taskexecutor.openTaskDefinition",
+        "title": "%commands.openTaskDefinition.title%",
+        "category": "TaskExecutor",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "taskexecutor.toggleFavorite",
+        "title": "%commands.toggleFavorite.title%",
+        "category": "TaskExecutor",
+        "icon": "$(star)"
+      },
+      {
+        "command": "taskexecutor.clearRecentTasks",
+        "title": "%commands.clearRecentTasks.title%",
+        "category": "TaskExecutor",
+        "icon": "$(clear-all)"
       }
     ],
     "menus": {
@@ -84,41 +129,113 @@
       "view/item/context": [
         {
           "command": "taskexecutor.runTaskNewTerminal",
-          "when": "view == taskExecutorView && viewItem == task",
+          "when": "view == taskExecutorView && viewItem =~ /^(task|favoriteTask)$/",
           "group": "inline@1"
         },
         {
           "command": "taskexecutor.runTaskActiveTerminal",
-          "when": "view == taskExecutorView && viewItem == task",
+          "when": "view == taskExecutorView && viewItem =~ /^(task|favoriteTask)$/",
           "group": "inline@2"
+        },
+        {
+          "command": "taskexecutor.toggleFavorite",
+          "when": "view == taskExecutorView && viewItem =~ /^(task|favoriteTask)$/",
+          "group": "inline@3"
+        },
+        {
+          "command": "taskexecutor.clearRecentTasks",
+          "when": "view == taskExecutorView && viewItem == recentGroup",
+          "group": "inline"
         }
       ]
+    },
+    "configuration": {
+      "title": "TaskExecutor",
+      "properties": {
+        "taskExecutor.refreshDebounceMs": {
+          "type": "number",
+          "default": 300,
+          "minimum": 50,
+          "maximum": 5000,
+          "description": "%configuration.refreshDebounceMs.description%"
+        },
+        "taskExecutor.defaultGroupedView": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.defaultGroupedView.description%"
+        },
+        "taskExecutor.showNotifications": {
+          "type": "string",
+          "enum": [
+            "all",
+            "errors",
+            "none"
+          ],
+          "default": "errors",
+          "enumDescriptions": [
+            "%configuration.showNotifications.all%",
+            "%configuration.showNotifications.errors%",
+            "%configuration.showNotifications.none%"
+          ],
+          "description": "%configuration.showNotifications.description%"
+        },
+        "taskExecutor.debugLog": {
+          "type": "boolean",
+          "default": false,
+          "description": "%configuration.debugLog.description%"
+        }
+      }
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run package",
-    "compile": "npm run check-types && npm run lint && node esbuild.js",
-    "watch": "npm-run-all -p watch:*",
+    "vscode:prepublish": "run-s package",
+    "compile": "run-s check-types lint build",
+    "build": "node esbuild.js",
+    "watch": "run-p watch:*",
     "watch:esbuild": "node esbuild.js --watch",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-    "package": "npm run check-types && npm run lint && node esbuild.js --production",
-    "compile-tests": "tsc -p . --outDir out",
-    "watch-tests": "tsc -p . -w --outDir out",
-    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "package": "run-s check-types lint build:prod",
+    "build:prod": "node esbuild.js --production",
+    "compile-tests": "tsc -p tsconfig.test.json --outDir out && echo '{\"type\":\"commonjs\"}' > out/package.json",
+    "watch-tests": "tsc -p tsconfig.test.json -w --outDir out",
+    "pretest": "run-s compile-tests compile lint",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vscode-test"
+    "lint:fix": "eslint src --fix",
+    "format": "prettier --write \"src/**/*.ts\" \"*.json\" \"*.md\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"*.json\" \"*.md\"",
+    "validate:commands": "node scripts/validate-commands.js",
+    "quality": "run-s format:check lint check-types validate:commands",
+    "quality:fix": "run-s format lint:fix",
+    "test": "vscode-test",
+    "test:xvfb": "xvfb-run -a pnpm run test",
+    "test:coverage": "vscode-test --coverage",
+    "test:coverage:xvfb": "xvfb-run -a pnpm run test:coverage",
+    "coverage:report": "c8 report --reporter=html --reporter=text --reporter=lcov",
+    "prepare": "husky"
   },
   "devDependencies": {
-    "@types/vscode": "^1.108.1",
+    "@commitlint/cli": "^20.3.1",
+    "@commitlint/config-conventional": "^20.3.1",
     "@types/mocha": "^10.0.10",
     "@types/node": "22.x",
-    "typescript-eslint": "^8.52.0",
-    "eslint": "^9.39.2",
+    "@types/vscode": "^1.96.0",
+    "@vscode/test-cli": "^0.0.10",
+    "@vscode/test-electron": "^2.5.2",
+    "c8": "^10.1.3",
     "esbuild": "^0.27.2",
-    "npm-run-all": "^4.1.5",
+    "eslint": "^9.39.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.7",
+    "npm-run-all2": "^8.0.4",
+    "prettier": "^3.8.1",
     "typescript": "^5.9.3",
-    "@vscode/test-cli": "^0.0.12",
-    "@vscode/test-electron": "^2.5.2"
-  }
+    "typescript-eslint": "^8.53.0"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  },
+  "bundledDependencies": [
+    "jsonc-parser"
+  ]
 }

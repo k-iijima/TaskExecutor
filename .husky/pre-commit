@@ -1,0 +1,13 @@
+#!/bin/sh
+# Pre-commit hook: Format, lint, and type-check staged files
+
+echo "🔍 Running pre-commit checks..."
+
+# Run lint-staged (format + lint)
+pnpm exec lint-staged
+
+# Type check
+echo "📝 Running type check..."
+pnpm run check-types
+
+echo "✅ Pre-commit checks passed!"
