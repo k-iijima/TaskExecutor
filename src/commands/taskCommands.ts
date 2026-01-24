@@ -3,13 +3,16 @@ import { getShellCommand } from "../utils.js";
 import { getTaskFromArgWithWarning } from "../validators.js";
 import { COMMANDS, TERMINAL_NAME } from "../constants.js";
 import type { ITaskTreeProvider } from "../types.js";
+import type { ITaskHistoryService } from "../services/TaskHistoryService.js";
 import { log, showInfo, showWarning } from "../services/index.js";
 import { handleOperationError } from "./errorHandlers.js";
 
 /**
  * Create the run task in new terminal command handler
  */
-export function createRunTaskNewTerminalCommand(): vscode.Disposable {
+export function createRunTaskNewTerminalCommand(
+  historyService?: ITaskHistoryService,
+): vscode.Disposable {
   return vscode.commands.registerCommand(
     COMMANDS.RUN_NEW_TERMINAL,
     async (taskOrItem: unknown) => {
@@ -25,6 +28,7 @@ export function createRunTaskNewTerminalCommand(): vscode.Disposable {
       }
       try {
         await vscode.tasks.executeTask(task);
+        await historyService?.recordRecentTask(task);
         log(vscode.l10n.t("log.taskStartedNewTerminal", task.name));
         showInfo(vscode.l10n.t("message.taskStartedNewTerminal", task.name));
       } catch (error) {
@@ -40,10 +44,12 @@ export function createRunTaskNewTerminalCommand(): vscode.Disposable {
 /**
  * Create the run task in active terminal command handler
  */
-export function createRunTaskActiveTerminalCommand(): vscode.Disposable {
+export function createRunTaskActiveTerminalCommand(
+  historyService?: ITaskHistoryService,
+): vscode.Disposable {
   return vscode.commands.registerCommand(
     COMMANDS.RUN_ACTIVE_TERMINAL,
-    (taskOrItem: unknown) => {
+    async (taskOrItem: unknown) => {
       const task = getTaskFromArgWithWarning(taskOrItem, {
         showWarningOnInvalid: true,
         log,
@@ -68,6 +74,7 @@ export function createRunTaskActiveTerminalCommand(): vscode.Disposable {
           vscode.window.createTerminal(TERMINAL_NAME);
         terminal.show();
         terminal.sendText(command);
+        await historyService?.recordRecentTask(task);
         log(vscode.l10n.t("log.taskSentToTerminal", task.name));
         showInfo(vscode.l10n.t("message.taskSentToTerminal", task.name));
       } catch (error) {
@@ -85,6 +92,7 @@ export function createRunTaskActiveTerminalCommand(): vscode.Disposable {
  */
 export function createRunTaskFromListCommand(
   taskTreeProvider?: ITaskTreeProvider,
+  historyService?: ITaskHistoryService,
 ): vscode.Disposable {
   return vscode.commands.registerCommand(COMMANDS.RUN_FROM_LIST, async () => {
     const tasks = taskTreeProvider
@@ -119,6 +127,7 @@ export function createRunTaskFromListCommand(
     if (selected !== undefined) {
       try {
         await vscode.tasks.executeTask(selected.task);
+        await historyService?.recordRecentTask(selected.task);
         log(vscode.l10n.t("log.taskStartedFromList", selected.task.name));
         showInfo(vscode.l10n.t("message.taskStarted", selected.task.name));
       } catch (error) {

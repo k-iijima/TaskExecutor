@@ -4,7 +4,7 @@ All notable changes to the "taskexecutor" extension will be documented in this f
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
-## [1.0.0] - 2026-01-16
+## [0.0.1] - 2026-01-16
 
 ### Added
 

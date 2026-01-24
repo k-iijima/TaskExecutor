@@ -52,10 +52,10 @@ export function registerCommands(
 ): void {
   context.subscriptions.push(
     createRefreshCommand(taskTreeProvider),
-    createRunTaskNewTerminalCommand(),
-    createRunTaskActiveTerminalCommand(),
+    createRunTaskNewTerminalCommand(historyService),
+    createRunTaskActiveTerminalCommand(historyService),
     createOpenTaskDefinitionCommand(),
-    createRunTaskFromListCommand(taskTreeProvider),
+    createRunTaskFromListCommand(taskTreeProvider, historyService),
     createToggleGroupCommand(taskTreeProvider),
   );
 
