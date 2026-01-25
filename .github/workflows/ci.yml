@@ -63,8 +63,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      - name: Build
-        run: pnpm run compile
+      - name: Compile tests
+        run: pnpm run compile-tests
 
       - name: Run tests with coverage
         run: xvfb-run -a pnpm run test:coverage
