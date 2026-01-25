@@ -4,6 +4,13 @@ All notable changes to the "taskexecutor" extension will be documented in this f
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [1.0.2] - 2026-01-25
+
+### Fixed
+
+- Drag & drop positioning: tasks now placed **above** target when dragging (more intuitive)
+- Group drop behavior: tasks dropped on group name are now placed at the **top** of the group
+
 ## [1.0.1] - 2026-01-24
 
 ### Fixed
