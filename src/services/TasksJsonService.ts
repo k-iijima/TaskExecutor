@@ -516,7 +516,7 @@ export class TasksJsonService implements ITasksJsonService {
     // Try matching where the search term ends with the label
     // e.g., "npm: watch:esbuild" matches search "watch:esbuild"
     index = tasks.findIndex(
-      (t) => t.label && searchLabel.endsWith(`: ${t.label}`),
+      (t) => t.label !== undefined && searchLabel.endsWith(`: ${t.label}`),
     );
     if (index !== -1) {
       return index;
