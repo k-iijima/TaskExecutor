@@ -839,11 +839,12 @@ export class TaskTreeProvider
   }
 
   /**
-   * Sort tasks by their order in tasks.json
+   * Sort tasks by their order in tasks.json, falling back to alphabetical order
    */
   private sortTasksByOrder(tasks: vscode.Task[]): vscode.Task[] {
     if (this.cachedTaskOrder.length === 0) {
-      return tasks;
+      // No custom order, sort alphabetically by name
+      return [...tasks].sort((a, b) => a.name.localeCompare(b.name));
     }
 
     return [...tasks].sort((a, b) => {
