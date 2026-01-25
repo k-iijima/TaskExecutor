@@ -1,0 +1,55 @@
+name: ❓ Question
+description: Ask a question about TaskExecutor
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a question? We're here to help! 
+
+        > 💡 **Quick Links:** [README](https://github.com/k-iijima/TaskExecutor#readme) | [Discussions](https://github.com/k-iijima/TaskExecutor/discussions)
+
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Question Topic
+      description: What is your question about?
+      options:
+        - How to use a feature
+        - Configuration / Settings
+        - Troubleshooting (not a bug)
+        - Best practices
+        - Compatibility
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Your Question
+      description: What would you like to know?
+      placeholder: |
+        Example: How do I group tasks by folder instead of type?
+    validations:
+      required: true
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: What I've Tried
+      description: Have you tried anything to solve this? (Optional but helps us give better answers)
+      placeholder: |
+        - I looked at the settings but couldn't find...
+        - I tried changing X but it didn't work...
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Quick Check
+      options:
+        - label: I searched existing issues/discussions first
+          required: true

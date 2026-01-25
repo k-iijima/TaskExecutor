@@ -1,0 +1,89 @@
+name: 🐛 Bug Report
+description: Report a bug or unexpected behavior
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to fill out this bug report!
+
+        > 💡 **Tip**: Run `TaskExecutor: Show Environment Info` from Command Palette to get version info quickly.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: What happened? What did you expect to happen?
+      placeholder: |
+        **What happened:**
+        The task tree view shows an error icon...
+
+        **What I expected:**
+        The tasks should be displayed normally...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: symptoms
+    attributes:
+      label: Symptoms (check all that apply)
+      description: Help us categorize the issue quickly.
+      options:
+        - label: Tasks not showing in tree view
+        - label: Task execution fails
+        - label: Extension crashes or freezes
+        - label: Incorrect task grouping
+        - label: Performance issues (slow response)
+        - label: UI/display issues
+        - label: Error messages or notifications
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce (if known)
+      description: How can we reproduce this? Skip if it happens randomly.
+      placeholder: |
+        1. Open a workspace with tasks.json
+        2. Click on "Run Task"
+        3. Select any task
+        4. Error appears
+    validations:
+      required: false
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: |
+        Run `TaskExecutor: Show Environment Info` from Command Palette and paste the output here.
+        Or manually fill: VS Code version, Extension version, OS
+      placeholder: |
+        VS Code: 1.85.0
+        TaskExecutor: 1.0.0
+        OS: Windows 11 / macOS 14.0 / Ubuntu 22.04
+      value: |
+        VS Code: 
+        TaskExecutor: 
+        OS:
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log Output (if available)
+      description: |
+        Open Output panel → Select "TaskExecutor" → Copy relevant logs.
+        This helps us debug the issue faster!
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context
+      description: Screenshots, related issues, or anything else that might help.
+    validations:
+      required: false
