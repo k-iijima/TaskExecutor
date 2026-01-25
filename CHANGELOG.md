@@ -4,6 +4,18 @@ All notable changes to the "taskexecutor" extension will be documented in this f
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [1.0.3] - 2026-01-25
+
+### Fixed
+
+- Tasks now sorted alphabetically when no custom order is defined in tasks.json
+- ESLint strict-boolean-expressions warning resolved
+
+### CI
+
+- Fixed test job to properly build extension and compile tests before running
+- Tests now execute correctly (377 passing)
+
 ## [1.0.2] - 2026-01-25
 
 ### Fixed
