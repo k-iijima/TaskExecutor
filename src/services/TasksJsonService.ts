@@ -91,6 +91,16 @@ export interface ITasksJsonService extends vscode.Disposable {
   ): Promise<boolean>;
 
   /**
+   * Move a task before another task (for drag and drop reordering)
+   */
+  moveTaskBefore(
+    workspaceFolder: vscode.WorkspaceFolder,
+    taskLabel: string,
+    beforeTaskLabel: string,
+    targetGroup: string | undefined,
+  ): Promise<boolean>;
+
+  /**
    * Get the order of task labels from tasks.json
    */
   getTaskOrder(workspaceFolder: vscode.WorkspaceFolder): Promise<string[]>;
@@ -378,6 +388,63 @@ export class TasksJsonService implements ITasksJsonService {
     return this.writeTasksJson(workspaceFolder, content);
   }
 
+  async moveTaskBefore(
+    workspaceFolder: vscode.WorkspaceFolder,
+    taskLabel: string,
+    beforeTaskLabel: string,
+    targetGroup: string | undefined,
+  ): Promise<boolean> {
+    const content = await this.readTasksJson(workspaceFolder);
+    if (!content?.tasks) {
+      return false;
+    }
+
+    // Find the source task using flexible matching
+    const sourceIndex = this.findTaskIndex(content.tasks, taskLabel);
+    if (sourceIndex === -1) {
+      showWarning(vscode.l10n.t("message.taskNotFound", taskLabel));
+      return false;
+    }
+
+    // Find the target task (the one we want to insert before) using flexible matching
+    const beforeIndex = this.findTaskIndex(content.tasks, beforeTaskLabel);
+
+    // Get the source task and remove from current position
+    const task = content.tasks[sourceIndex];
+    if (!task) {
+      return false;
+    }
+
+    content.tasks.splice(sourceIndex, 1);
+
+    // Update group if specified
+    if (targetGroup !== undefined) {
+      if (targetGroup === "None" || targetGroup === "") {
+        delete task.group;
+      } else {
+        task.group = targetGroup.toLowerCase();
+      }
+    }
+
+    // If target task not found in tasks.json (e.g., auto-detected from package.json),
+    // just append to the end (group was already updated above)
+    if (beforeIndex === -1) {
+      content.tasks.push(task);
+    } else {
+      // Recalculate beforeIndex since we removed the source task
+      const newBeforeIndex = this.findTaskIndex(content.tasks, beforeTaskLabel);
+      if (newBeforeIndex === -1) {
+        // beforeTask was removed (shouldn't happen), insert at end
+        content.tasks.push(task);
+      } else {
+        // Insert before the target task
+        content.tasks.splice(newBeforeIndex, 0, task);
+      }
+    }
+
+    return this.writeTasksJson(workspaceFolder, content);
+  }
+
   async getTaskOrder(
     workspaceFolder: vscode.WorkspaceFolder,
   ): Promise<string[]> {
@@ -441,9 +508,7 @@ export class TasksJsonService implements ITasksJsonService {
 
     // Try matching where the label ends with the search term (for prefixed labels)
     // e.g., "npm: build:prod" matches "build:prod"
-    index = tasks.findIndex(
-      (t) => t.label?.endsWith(`: ${searchLabel}`),
-    );
+    index = tasks.findIndex((t) => t.label?.endsWith(`: ${searchLabel}`));
     if (index !== -1) {
       return index;
     }

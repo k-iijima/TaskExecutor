@@ -327,17 +327,21 @@ export class TaskTreeProvider
     // Determine target group and target task for ordering
     let targetGroupName: string | undefined;
     let targetTaskName: string | undefined;
+    let insertAtGroupTop = false;
 
     if (target === undefined) {
       // Dropped at root - no group change
       log("[handleTaskDrop] Dropped at root - aborting");
       return;
     } else if (target.groupName !== undefined && target.task === undefined) {
-      // Dropped on a group - move to that group, append at end
+      // Dropped on a group - move to that group, insert at top
       targetGroupName = this.extractGroupName(target.groupName);
-      log(`[handleTaskDrop] Dropped on group: ${targetGroupName}`);
+      insertAtGroupTop = true;
+      log(
+        `[handleTaskDrop] Dropped on group: ${targetGroupName} (insert at top)`,
+      );
     } else if (target.task !== undefined) {
-      // Dropped on a task - insert after this task
+      // Dropped on a task - insert before this task (more intuitive for both directions)
       targetGroupName = target.sourceGroup;
       targetTaskName = target.task.name;
       log(
@@ -376,17 +380,25 @@ export class TaskTreeProvider
     }
 
     log(
-      `[handleTaskDrop] Moving task "${taskName}" to group "${targetGroupName}" after "${targetTaskName}"`,
+      `[handleTaskDrop] Moving task "${taskName}" to group "${targetGroupName}" before "${targetTaskName}"`,
     );
 
     try {
       if (targetTaskName) {
-        // Insert after the target task
-        await this.tasksJsonService.moveTaskAfter(
+        // Insert before the target task (more intuitive for drag & drop)
+        await this.tasksJsonService.moveTaskBefore(
           workspaceFolder,
           taskName,
           targetTaskName,
           targetGroupName,
+        );
+      } else if (insertAtGroupTop) {
+        // Insert at the top of the group (index 0)
+        await this.tasksJsonService.moveTask(
+          workspaceFolder,
+          taskName,
+          targetGroupName,
+          0,
         );
       } else {
         // Append at the end of the group
