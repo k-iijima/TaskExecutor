@@ -2,7 +2,7 @@
   "name": "taskexecutor",
   "displayName": "TaskExecutor",
   "description": "VS Code Task list viewer and executor with grouping support",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "kiijima",
   "license": "MIT",
   "packageManager": "pnpm@10.28.0",
