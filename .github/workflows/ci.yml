@@ -75,7 +75,7 @@ jobs:
           DISPLAY: ":99.0"
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: coverage/
@@ -109,7 +109,7 @@ jobs:
         run: pnpm dlx @vscode/vsce package --no-dependencies
 
       - name: Upload VSIX artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: taskexecutor-vsix
           path: "*.vsix"
